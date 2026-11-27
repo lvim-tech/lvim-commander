@@ -51,7 +51,7 @@ require("lvim-commander").setup({            -- optional: the defaults work
 })
 ```
 
-`:LvimCommander [float|area|bottom] [left] [right]`. Placeholders of an action: `{}` the entry, `{+}` the marked, `{name}`, `{dir}`, `{other}`;
+`:LvimCommander [toggle] [float|area|bottom] [left] [right]`. Placeholders of an action: `{}` the entry, `{+}` the marked, `{name}`, `{dir}`, `{other}`;
 `$LVC_FILE`, `$LVC_DIR`, `$LVC_OTHER_DIR`. Modes: `wait` / `tty` (in a terminal), `silent`, `control` (every line it prints is an instruction:
 `cd`, `other-cd`, `select`, `mark`, `reload`, `message`, `error`). An action may also be a function: `run = function(ctx) … end`.
 

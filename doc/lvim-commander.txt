@@ -18,7 +18,7 @@ move, trash, delete, undo, archives); the shared plugins (`lvim-plugin host`)
 give git, remotes, devices and the previews; the plugin draws with lvim-ui and
 shows pictures with lvim-image.
 
-  :LvimCommander [float|area|bottom] [left] [right]
+  :LvimCommander [toggle] [float|area|bottom] [left] [right]
 
 ==============================================================================
 2. SETUP                                                  *lvim-commander-setup*
