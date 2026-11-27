@@ -87,6 +87,8 @@ function M.setup_command()
         end
         vim.cmd("new")
         vim.api.nvim_buf_set_lines(0, 0, -1, false, vim.list_extend({ ("closed at %s, current window %s (ft '%s' %s)"):format(c.time, c.win, c.ft, c.buf), "" }, vim.split(c.trace, "\n")))
+        local extra = { "", ("mode: %s   tab: %s   last command: %s"):format(c.mode or "?", c.tab or "?", c.cmd or ""), "windows: " .. table.concat(c.wins or {}, " "), "", "events and keys before the close (oldest first):" }
+        vim.api.nvim_buf_set_lines(0, -1, -1, false, vim.list_extend(extra, c.log or {}))
         vim.bo.buftype, vim.bo.bufhidden = "nofile", "wipe"
     end, { desc = "LvimCommander — what closed it the last time it was closed without being asked" })
 end

@@ -376,4 +376,48 @@ function M.list(dir, cb)
     host.request("list", { dir = dir, hidden = true }, cb)
 end
 
+-- A short trail of what happened while the commander was open (window/tab/buffer events, keys, command lines), kept only so
+-- `:LvimCommanderWhy` can say what preceded a close that the person did not ask for.
+local trail, trail_ns, trail_au = {}, nil, nil
+local EVENTS = { "WinClosed", "WinLeave", "WinEnter", "WinNew", "BufLeave", "BufWipeout", "TabLeave", "TabClosed", "FocusLost", "VimResized", "CmdlineEnter", "CmdlineLeave", "TermOpen", "ModeChanged", "DirChanged" }
+
+local function note(msg)
+    trail[#trail + 1] = os.date("%H:%M:%S") .. " " .. msg
+    if #trail > 60 then
+        table.remove(trail, 1)
+    end
+end
+
+function M.trail_start()
+    M.trail_stop()
+    trail = {}
+    trail_au = vim.api.nvim_create_augroup("LvimCommanderTrail", { clear = true })
+    vim.api.nvim_create_autocmd(EVENTS, {
+        group = trail_au,
+        callback = function(a)
+            note(("%s win=%s buf=%s match=%s"):format(a.event, vim.api.nvim_get_current_win(), a.buf, tostring(a.match)))
+        end,
+    })
+    trail_ns = vim.on_key(function(_, typed)
+        if typed and typed ~= "" then
+            note("key " .. vim.fn.keytrans(typed))
+        end
+    end, vim.api.nvim_create_namespace("lvim-commander-trail"))
+end
+
+function M.trail_stop()
+    if trail_au then
+        pcall(vim.api.nvim_del_augroup_by_id, trail_au)
+        trail_au = nil
+    end
+    if trail_ns then
+        vim.on_key(nil, trail_ns)
+        trail_ns = nil
+    end
+end
+
+function M.trail_dump()
+    return vim.deepcopy(trail)
+end
+
 return M

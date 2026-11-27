@@ -94,7 +94,8 @@ top bar are buttons. `?` lists everything, `oo` is a menu of every command.
 | `m-` | unmark by glob |
 | `V` | visual: mark the rows as you move |
 | `/` `<C-f>` | filter the panel (fuzzy): type, Enter keeps it, Esc clears it |
-| `q` `<Esc>` | close (Esc: clear the filter / cancel the operation first) |
+| `q` | close |
+| `<Esc>` | clear the filter, the marks, the visual mode / cancel the operation (never closes) |
 | `aq` | quit |
 
 ### The view
