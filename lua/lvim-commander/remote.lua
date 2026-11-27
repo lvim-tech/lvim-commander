@@ -12,7 +12,7 @@ local PLUGIN = "lvim-fuzzy-plugin-remote"
 
 ---@return string?
 local function exe()
-    local p = vim.fn.exepath("lvim-fuzzy-plugin-remote")
+    local p = require("lvim-utils.pluginhost").which("lvim-fuzzy-plugin-remote") or ""
     return p ~= "" and p or nil
 end
 

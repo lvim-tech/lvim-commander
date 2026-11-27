@@ -1,0 +1,14 @@
+#!/bin/sh
+# What lvim-commander runs through, installed from nothing but git and cargo (no terminal program, no other checkout is needed first):
+#   lvim-commander-host   the core (listing, file operations, the trash, archives) over JSON lines
+#   lvim-plugin           the plugin host, and the plugins it serves: git, remote, devices, preview, open
+# With lvim-pack: build = "sh scripts/install.sh".  By hand: sh scripts/install.sh   (or :LvimCommanderInstall)
+set -e
+here=$(cd "$(dirname "$0")/.." && pwd)
+parts="commander-host host git remote devices preview open"
+boot=$here/../lvim-fuzzy-plugin/scripts/bootstrap.sh
+if [ -f "$boot" ]; then
+    sh "$boot" $parts
+else
+    curl -fsSL https://raw.githubusercontent.com/lvim-tech/lvim-fuzzy-plugin/main/scripts/bootstrap.sh | sh -s -- $parts
+fi

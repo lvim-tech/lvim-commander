@@ -9,10 +9,12 @@ function M.check()
     else
         h.error("Neovim 0.12 or newer is needed")
     end
-    if vim.fn.executable("lvim-commander-host") == 1 then
-        h.ok("lvim-commander-host found: " .. vim.fn.exepath("lvim-commander-host"))
+    local which = require("lvim-utils.pluginhost").which
+    local host = which("lvim-commander-host")
+    if host then
+        h.ok("lvim-commander-host found: " .. host)
     else
-        h.error("lvim-commander-host is not on PATH (build lvim-fuzzy-commander-core: cargo build --release, install the program)")
+        h.error("lvim-commander-host is not installed — run :LvimCommanderInstall (needs git and cargo)")
     end
     for _, mod in ipairs({ "lvim-ui.surface", "lvim-utils.icons" }) do
         if pcall(require, mod) then
@@ -31,10 +33,10 @@ function M.check()
     else
         h.warn("lvim-picker is not installed — no preview of pictures / archives / tables, no `ff` / `fg`")
     end
-    if vim.fn.executable("lvim-plugin") == 1 then
+    if which("lvim-plugin") then
         h.ok("lvim-plugin found — the plugin host (git marks, devices, remotes)")
         for _, prog in ipairs({ "lvim-fuzzy-plugin-git", "lvim-fuzzy-plugin-remote", "lvim-fuzzy-plugin-devices", "lvim-fuzzy-plugin-open", "lvim-fuzzy-plugin-preview" }) do
-            if vim.fn.executable(prog) == 1 then
+            if which(prog) then
                 h.ok(prog .. " found")
             else
                 h.info(prog .. " is not on PATH (optional)")

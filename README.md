@@ -27,16 +27,18 @@ this plugin only draws, with `lvim-ui`, and shows pictures with `lvim-image`.
 
 ## Install
 
-Needs Neovim 0.12, `lvim-ui`, `lvim-utils`, and the helper `lvim-commander-host` on PATH:
+Needs Neovim 0.12 and the Lua plugins `lvim-ui` and `lvim-utils`. Nothing else has to be installed first — **not the terminal programs (lvc, lfz),
+not the other lvim checkouts**: the helpers the commander runs through (`lvim-commander-host`, the plugin host `lvim-plugin` and its plugins git,
+remote, devices, preview, open) are fetched from GitHub and built by `scripts/install.sh` (git and cargo are needed: https://rustup.rs).
 
-```sh
-cd lvim-fuzzy-commander-core && cargo build --release
-install -m755 target/release/lvim-commander-host ~/.local/bin/
-```
+- With lvim-pack: `build = "sh scripts/install.sh"` in the plugin's spec — it runs after the install and again whenever the plugin changes.
+- By hand: `:LvimCommanderInstall` (in the background), or `sh scripts/install.sh`.
+- Not done by either: the first `:LvimCommander` builds them by itself (a few minutes once, with a message), then opens.
 
-Optional: `lvim-image` (pictures), `lvim-picker` (the preview client, `ff` / `fg`, the mark glyph and icon provider), `lvim-space` (tabs per
-project), `lvim-plugin` and the plugins `lvim-fuzzy-plugin-git`, `-remote`, `-devices`, `-open`, `-preview` (see their READMEs; `lvim-plugin` is
-`target/release/lvim-fuzzy-plugin` of `lvim-fuzzy-plugin` installed under that name). `:checkhealth lvim-commander` says what is there.
+The programs go to `~/.local/bin` (`PREFIX=…` changes it), the plugins' `plugin.toml` to `~/.config/lvim-plugins/`; the plugin finds them there
+even when that folder is not on Neovim's PATH. `:checkhealth lvim-commander` says what is there.
+
+Optional: `lvim-image` (pictures), `lvim-picker` (the preview client, `ff` / `fg`, the mark glyph and icon provider), `lvim-space` (tabs per project).
 
 ```lua
 require("lvim-commander").setup({            -- optional: the defaults work

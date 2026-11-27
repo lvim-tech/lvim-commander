@@ -13,8 +13,7 @@ local carry = ""
 --- The helper's program, or nil.
 ---@return string?
 local function engine()
-    local p = vim.fn.exepath("lvim-commander-host")
-    return p ~= "" and p or nil
+    return require("lvim-utils.pluginhost").which("lvim-commander-host")
 end
 
 ---@param line string
@@ -45,7 +44,7 @@ local function ensure()
     end
     local exe = engine()
     if not exe then
-        vim.notify("lvim-commander: `lvim-commander-host` is not on PATH (build lvim-fuzzy-commander-core)", vim.log.levels.ERROR)
+        vim.notify("lvim-commander: `lvim-commander-host` is not installed — :LvimCommanderInstall builds it", vim.log.levels.ERROR)
         return false
     end
     job = vim.fn.jobstart({ exe }, {
@@ -81,6 +80,12 @@ end
 ---@param method string
 ---@param params? table
 ---@param cb? fun(result: any, err: string?)
+--- Whether the helper's program is installed.
+---@return boolean
+function M.available()
+    return engine() ~= nil
+end
+
 function M.request(method, params, cb)
     if not ensure() then
         if cb then

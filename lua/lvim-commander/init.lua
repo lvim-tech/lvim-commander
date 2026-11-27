@@ -14,6 +14,19 @@ local M = {}
 --- Open the commander on `left` and `right` (default: the project's root, else the current directory; the tabs come back as left).
 ---@param opts? { left?: string, right?: string, layout?: string }
 function M.open(opts)
+    -- nothing has to be installed beforehand: the first time, the helpers are built (in the background), then the commander opens
+    if not require("lvim-commander.host").available() then
+        if M.installing then
+            return vim.notify("lvim-commander: the helpers are still being built…", vim.log.levels.INFO)
+        end
+        M.installing = true
+        return M.install(function(ok)
+            M.installing = false
+            if ok then
+                require("lvim-commander.ui").open(opts)
+            end
+        end)
+    end
     require("lvim-commander.ui").open(opts)
 end
 
@@ -64,6 +77,9 @@ function M.setup_command()
         end,
         desc = "LvimCommander — two-panel file commander ([float|area|bottom] [left] [right])",
     })
+    api.nvim_create_user_command("LvimCommanderInstall", function()
+        M.install()
+    end, { desc = "LvimCommander — build and install what it runs through (the core host, the plugin host and its plugins): needs git and cargo" })
     api.nvim_create_user_command("LvimCommanderWhy", function()
         local c = core.closed_by
         if not c then
@@ -73,6 +89,32 @@ function M.setup_command()
         vim.api.nvim_buf_set_lines(0, 0, -1, false, vim.list_extend({ ("closed at %s, current window %s (ft '%s' %s)"):format(c.time, c.win, c.ft, c.buf), "" }, vim.split(c.trace, "\n")))
         vim.bo.buftype, vim.bo.bufhidden = "nofile", "wipe"
     end, { desc = "LvimCommander — what closed it the last time it was closed without being asked" })
+end
+
+--- Build and install what the commander runs through (`scripts/install.sh`: the core host, the plugin host and its plugins), in the
+--- background; a message says when it is done. Nothing else needs to be installed first.
+---@param cb? fun(ok: boolean)
+function M.install(cb)
+    local script = vim.fn.fnamemodify(debug.getinfo(1, "S").source:sub(2), ":h:h:h") .. "/scripts/install.sh"
+    if vim.fn.filereadable(script) ~= 1 then
+        return vim.notify("lvim-commander: " .. script .. " is missing", vim.log.levels.ERROR)
+    end
+    if vim.fn.executable("cargo") ~= 1 or vim.fn.executable("git") ~= 1 then
+        return vim.notify("lvim-commander: git and cargo (https://rustup.rs) are needed to build the helpers", vim.log.levels.ERROR)
+    end
+    vim.notify("lvim-commander: building the helpers (a few minutes the first time)…", vim.log.levels.INFO)
+    vim.system({ "sh", script }, { text = true }, function(o)
+        vim.schedule(function()
+            if o.code == 0 then
+                vim.notify("lvim-commander: the helpers are installed", vim.log.levels.INFO)
+            else
+                vim.notify("lvim-commander: the install failed\n" .. (o.stderr or ""):sub(-600), vim.log.levels.ERROR)
+            end
+            if cb then
+                cb(o.code == 0)
+            end
+        end)
+    end)
 end
 
 --- Configure and register the command.
