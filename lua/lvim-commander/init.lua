@@ -52,30 +52,35 @@ function M.state()
     return core.S
 end
 
---- Register `:LvimCommander [float|area|bottom] [left] [right]`.
+--- Register `:LvimCommander [toggle] [float|area|bottom] [left] [right]` (`toggle` closes it when it is open).
 function M.setup_command()
     api.nvim_create_user_command("LvimCommander", function(o)
-        local dirs, layout = {}, nil
+        local dirs, layout, toggle = {}, nil, false
         for _, w in ipairs(o.fargs) do
-            if w == "float" or w == "area" or w == "bottom" then
+            if w == "toggle" then
+                toggle = true
+            elseif w == "float" or w == "area" or w == "bottom" then
                 layout = w
             else
                 dirs[#dirs + 1] = w
             end
+        end
+        if toggle and core.S then
+            return require("lvim-commander.ui").close()
         end
         M.open({ left = dirs[1], right = dirs[2], layout = layout })
     end, {
         nargs = "*",
         complete = function(lead)
             local out = {}
-            for _, l in ipairs({ "float", "area", "bottom" }) do
+            for _, l in ipairs({ "toggle", "float", "area", "bottom" }) do
                 if l:find(lead, 1, true) == 1 then
                     out[#out + 1] = l
                 end
             end
             return vim.list_extend(out, vim.fn.getcompletion(lead, "dir"))
         end,
-        desc = "LvimCommander — two-panel file commander ([float|area|bottom] [left] [right])",
+        desc = "LvimCommander — two-panel file commander ([toggle] [float|area|bottom] [left] [right])",
     })
     api.nvim_create_user_command("LvimCommanderInstall", function()
         M.install()
