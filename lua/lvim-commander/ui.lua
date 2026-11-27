@@ -916,18 +916,33 @@ function M.build(layout)
         }
     end
     s.layout = layout or s.layout
+    core.trail_start()
     s.st = surface.open({
         mode = "float",
         position = s.layout == "area" and "cmdline" or (s.layout == "bottom" and "bottom") or nil,
         header = header_spec(),
         header_air = false,
         border = surface.FRAME_BORDER,
+        -- the surface would close on q / <Esc> by itself; the commander binds `q` (close) and `<Esc>` (back out, never close) as commands
+        close_keys = {},
         content = { blocks = blocks },
         footer = { bars = { { items = footer_items() } } },
         on_close = function()
             if S() and S().st == s.st then
                 -- who closed it: kept for the one case that is not the person's own (a menu over it, a plugin) — see `:LvimCommanderWhy`
-                core.closed_by = { time = os.date("%H:%M:%S"), trace = debug.traceback("the surface closed", 2), win = vim.api.nvim_get_current_win(), buf = vim.api.nvim_buf_get_name(0), ft = vim.bo.filetype }
+                core.closed_by = {
+                    time = os.date("%H:%M:%S"),
+                    trace = debug.traceback("the surface closed", 2),
+                    win = vim.api.nvim_get_current_win(),
+                    buf = vim.api.nvim_buf_get_name(0),
+                    ft = vim.bo.filetype,
+                    mode = vim.fn.mode(1),
+                    tab = vim.api.nvim_get_current_tabpage(),
+                    cmd = vim.fn.histget(":", -1),
+                    wins = vim.tbl_map(function(w) return ("%d:%s"):format(w, vim.bo[vim.api.nvim_win_get_buf(w)].filetype) end, vim.api.nvim_tabpage_list_wins(0)),
+                    log = core.trail_dump(),
+                }
+                core.trail_stop()
                 M.save_tabs()
                 core.S = nil
             end

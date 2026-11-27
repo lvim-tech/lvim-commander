@@ -371,12 +371,14 @@ M.list = {
     end },
     -- filter / close
     { id = "filter", keys = { "/", "<C-f>" }, title = "filter the panel (fuzzy): type, Enter keeps it, Esc clears it", run = function(i) M.input_mode(i) end },
-    { id = "close", keys = { "q", "<Esc>" }, title = "close (Esc: clear the filter / cancel the operation first)", run = function(i)
+    -- `q` closes; Esc only backs out of things (the filter, the marks, a running operation) and never closes, as in lvc
+    { id = "close", keys = { "q" }, title = "close", run = function() ui().close() end },
+    { id = "esc", keys = { "<Esc>" }, title = "Esc: clear the filter, the marks, the visual mode / cancel the operation", run = function(i)
         local p = P(i)
         if p.query ~= "" then p.query, p.sel = "", 1; return core.refresh() end
         if S().visual then S().visual = nil; return core.refresh() end
         if next(S().jobs) then return ops.cancel() end
-        ui().close()
+        if next(p.marks or {}) then p.marks = {}; return core.refresh() end
     end },
     { id = "quit", keys = { "aq" }, title = "quit", run = function() ui().close() end },
     -- view
