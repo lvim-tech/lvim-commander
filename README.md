@@ -102,6 +102,7 @@ top bar are buttons. `?` lists everything, `oo` is a menu of every command.
 
 | Keys | |
 |---|---|
+| `<S-Left>` `<S-Right>` | move the line between the panels (3 % a step; drag it with the mouse); each tab keeps its own |
 | `vv` `<F2>` | the quick view on / off |
 | `J` `<C-e>` | scroll the quick view down |
 | `K` `<C-y>` | scroll the quick view up |

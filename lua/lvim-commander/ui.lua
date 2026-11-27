@@ -684,12 +684,12 @@ function M.save_tabs()
     if not (s and s.key) then
         return
     end
-    s.tabs[s.tab] = { panels = s.panels, active = s.active, name = s.tabs[s.tab] and s.tabs[s.tab].name }
+    s.tabs[s.tab] = { panels = s.panels, active = s.active, name = s.tabs[s.tab] and s.tabs[s.tab].name, split = s.split }
     local out = { tab = s.tab, tabs = {}, cols = core.config.cols }
     for _, t in ipairs(s.tabs) do
         local l, r = t.panels[1], t.panels[2]
         out.tabs[#out.tabs + 1] = {
-            left = l.dir, right = r.dir, active = t.active, name = t.name, quick = t.quick,
+            left = l.dir, right = r.dir, active = t.active, name = t.name, quick = t.quick, split = t.split,
             hidden = { l.hidden, r.hidden }, sort = { l.sort, r.sort },
         }
     end
@@ -715,9 +715,13 @@ function M.switch_tab(i)
     if not s or i < 1 or i > #s.tabs or i == s.tab then
         return
     end
-    s.tabs[s.tab] = { panels = s.panels, active = s.active, name = s.tabs[s.tab].name, quick = s.quick }
+    s.tabs[s.tab] = { panels = s.panels, active = s.active, name = s.tabs[s.tab].name, quick = s.quick, split = s.split }
     s.tab = i
     s.panels, s.active, s.quick = s.tabs[i].panels, s.tabs[i].active or 1, s.tabs[i].quick == true
+    s.split = s.tabs[i].split -- each tab keeps where its divider was left
+    if s.st and s.st.set_split then
+        s.st.set_split(s.split or 0.5)
+    end
     s.visual, s.qv_off = nil, 0
     for idx = 1, 2 do
         core.load(idx, (core.current(idx) or {}).name)
@@ -731,13 +735,13 @@ end
 
 function M.new_tab()
     local s = S()
-    s.tabs[s.tab] = { panels = s.panels, active = s.active, name = s.tabs[s.tab].name, quick = s.quick }
+    s.tabs[s.tab] = { panels = s.panels, active = s.active, name = s.tabs[s.tab].name, quick = s.quick, split = s.split }
     local function copy(p)
         local n = core.new_panel(p.dir)
         n.hidden, n.sort, n.reverse = p.hidden, p.sort, p.reverse
         return n
     end
-    s.tabs[#s.tabs + 1] = { panels = { copy(s.panels[1]), copy(s.panels[2]) }, active = s.active }
+    s.tabs[#s.tabs + 1] = { panels = { copy(s.panels[1]), copy(s.panels[2]) }, active = s.active, split = s.split }
     M.switch_tab(#s.tabs)
 end
 
@@ -750,6 +754,10 @@ function M.close_tab()
     local i = math.min(s.tab, #s.tabs)
     s.tab = i
     s.panels, s.active = s.tabs[i].panels, s.tabs[i].active or 1
+    s.split = s.tabs[i].split
+    if s.st and s.st.set_split then
+        s.st.set_split(s.split or 0.5)
+    end
     for idx = 1, 2 do
         core.load(idx, (core.current(idx) or {}).name)
     end
@@ -772,7 +780,7 @@ function M.move_tab(d)
     if #s.tabs < 2 then
         return
     end
-    s.tabs[s.tab] = { panels = s.panels, active = s.active, name = s.tabs[s.tab].name, quick = s.quick }
+    s.tabs[s.tab] = { panels = s.panels, active = s.active, name = s.tabs[s.tab].name, quick = s.quick, split = s.split }
     local j = (s.tab - 1 + d) % #s.tabs + 1
     s.tabs[s.tab], s.tabs[j] = s.tabs[j], s.tabs[s.tab]
     s.tab = j
@@ -911,7 +919,7 @@ function M.build(layout)
         blocks = { { id = s.active == 2 and "right" or "left", provider = provider(s.active), border = pbord } }
     else
         blocks = {
-            { id = "left", provider = provider(1), border = pbord, size = { width = { fixed = s.split or 0.5 } } },
+            { id = "left", provider = provider(1), border = pbord, size = { width = { fixed = math.min(0.85, math.max(0.15, s.split or 0.5)) } } },
             { id = "right", provider = provider(2), border = pbord },
         }
     end
@@ -923,6 +931,19 @@ function M.build(layout)
         header = header_spec(),
         header_air = false,
         border = surface.FRAME_BORDER,
+        -- the line between the panels: dragged with the mouse, moved with <S-Left> / <S-Right> (as in lvc), kept per tab
+        divider = (not s.zoom) and {
+            first = "left",
+            second = "right",
+            weight = s.split,
+            on_change = function(w)
+                local cur = S()
+                if cur then
+                    cur.split = w
+                    M.save_tabs()
+                end
+            end,
+        } or nil,
         -- the surface would close on q / <Esc> by itself; the commander binds `q` (close) and `<Esc>` (back out, never close) as commands
         close_keys = {},
         content = { blocks = blocks },
@@ -1001,7 +1022,7 @@ function M.open(opts)
             local l, r = core.new_panel(t.left), core.new_panel(t.right)
             l.hidden, r.hidden = (t.hidden or {})[1] == true, (t.hidden or {})[2] == true
             l.sort, r.sort = (t.sort or {})[1] or core.config.sort, (t.sort or {})[2] or core.config.sort
-            s.tabs[#s.tabs + 1] = { panels = { l, r }, active = t.active or 1, name = t.name, quick = t.quick }
+            s.tabs[#s.tabs + 1] = { panels = { l, r }, active = t.active or 1, name = t.name, quick = t.quick, split = tonumber(t.split) }
         end
         s.tab = math.max(1, math.min(#s.tabs, saved.tab or 1))
     else
@@ -1009,6 +1030,7 @@ function M.open(opts)
         s.tabs[1] = { panels = { core.new_panel(start), core.new_panel(opts.right or start) }, active = 1 }
     end
     s.panels, s.active, s.quick = s.tabs[s.tab].panels, s.tabs[s.tab].active or 1, s.tabs[s.tab].quick == true
+    s.split = s.tabs[s.tab].split
     require("lvim-commander.highlights").setup()
     require("lvim-commander.ops").setup()
     core.hooks.refresh = function()

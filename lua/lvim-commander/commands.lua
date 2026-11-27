@@ -389,6 +389,8 @@ M.list = {
     end },
     { id = "qv_down", keys = { "J", "<C-e>" }, title = "scroll the quick view down", run = function() S().qv_off = (S().qv_off or 0) + 3; core.refresh() end },
     { id = "qv_up", keys = { "K", "<C-y>" }, title = "scroll the quick view up", run = function() S().qv_off = math.max(0, (S().qv_off or 0) - 3); core.refresh() end },
+    { id = "split_left", keys = { "<S-Left>", "<C-Left>" }, title = "move the line between the panels left (drag it with the mouse)", run = function() local st = S().st; if st and st.nudge_split then st.nudge_split(-1) end end },
+    { id = "split_right", keys = { "<S-Right>", "<C-Right>" }, title = "move the line between the panels right", run = function() local st = S().st; if st and st.nudge_split then st.nudge_split(1) end end },
     { id = "hidden", keys = { ".", "vh" }, title = "hidden files", run = function(i) P(i).hidden = not P(i).hidden; reload(i) end },
     { id = "sort", keys = { "vs" }, title = "sort by name / ext / size / time", run = function(i)
         local order = { name = "ext", ext = "size", size = "time", time = "name" }
