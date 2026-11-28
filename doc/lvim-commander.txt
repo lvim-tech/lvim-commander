@@ -77,7 +77,7 @@ Marks and the filter
 
 The view
   <S-Left> <S-Right>     move the line between the panels (3 % a step; drag it
-                         with the mouse); each tab keeps its own
+  <C-Left> <C-Right>     with the mouse); each tab keeps its own
   vv <F2>                the quick view on / off
   J <C-e>                scroll the quick view down
   K <C-y>                scroll the quick view up
@@ -93,6 +93,7 @@ The view
   vl                     the long view: permissions, owner and group on / off
   vH                     hide / show the keys of a group in the bar
   vd                     compare the two directories (name, size, time)
+  vD                     diff the file under the cursor with the one of the same name in the other panel
   vb                     synchronized browsing: the other panel follows
 
 Operations
@@ -147,6 +148,7 @@ Going places
   gd                     devices: disks, mounts, phones (mount, go into)
   gC                     connect to smb:// sftp:// ftp:// dav:// with gvfs
   rl                     remote: connect (the connections list)
+  rc                     remote: connect (the connections list)
   ra                     remote: a new connection (written into the shared file)
   re                     remote: change the connections (opens the file)
   rd                     remote: delete a connection
@@ -161,7 +163,9 @@ Tabs
   te oR                  rename the tab (empty: the directory's name again)
   t<                     move the tab left
   t>                     move the tab right
-  t1                     go to tab 1
+  t1 … t9                go to tab N (t2 is tab 2)
+  ti                     the other running lvc: go to its directory, bring it here,
+                         copy / move the marked to it
 
 git (the git plugin)
   xaa                    git: stage

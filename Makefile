@@ -1,4 +1,4 @@
-.PHONY: test fmt
+.PHONY: test fmt docs-check
 
 # The suite runs in a bare headless nvim: no config, no framework. The sibling
 # lvim-* checkouts beside this one are picked up when they exist (or from
@@ -19,3 +19,7 @@ test:
 
 fmt:
 	stylua lua tests
+
+# Which keys of commands.lua are missing from README.md and doc/ (`--rows` prints the README rows to put in).
+docs-check:
+	@nvim --headless -u NONE -l scripts/docs_check.lua

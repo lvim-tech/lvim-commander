@@ -398,7 +398,7 @@ local function render_quick(width, height)
     local src = s.panels[s.active]
     s.qv_pseudo, s.qv_ft = nil, nil
     -- a directory is shown as a panel is: the same rows, columns and colours, no selection
-    if cur and cur.dir and not src.remote and not src.trash then
+    if cur and cur.dir and not src.remote and (not src.trash or cur.trash_item) then
         local path = core.path_of(src, cur)
         local entries = require("lvim-commander.preview").dir_entries(path, src.hidden, src.sort)
         local pseudo = core.new_panel(path)
@@ -421,7 +421,60 @@ local function render_quick(width, height)
         s.qv_pseudo = pseudo
         return render_panel(nil, width, height, pseudo)
     end
-    local lines, hls, ft = require("lvim-commander.preview").lines(cur, src)
+    -- a folder on another machine: listed by the plugin (asked once, kept), then drawn as a panel is
+    if cur and cur.dir and src.remote and not cur.up then
+        local rpath = core.path_of(src, cur)
+        local key = src.remote .. "\0" .. rpath .. (src.hidden and "\0h" or "")
+        s.qv_rem = s.qv_rem or {}
+        local have = s.qv_rem[key]
+        if have == nil then
+            s.qv_rem[key] = false
+            require("lvim-commander.remote").list_path(src.remote, rpath, src.hidden, function(rows, why)
+                if S() then
+                    S().qv_rem[key] = rows or { why = why or "no answer" }
+                    core.refresh()
+                end
+            end)
+        end
+        if not have then
+            return { " …" }, {}
+        end
+        if have.why then
+            return { " " .. have.why }, {}
+        end
+        local pseudo = core.new_panel(rpath)
+        pseudo.entries, pseudo.sel, pseudo.hidden, pseudo.sort = have, 0, src.hidden, src.sort
+        pseudo.no_up = true
+        s.qv_pseudo = pseudo
+        return render_panel(nil, width, height, pseudo)
+    end
+    -- a file on another machine: its copy (downloaded once, kept by the plugin) is read as a local file is
+    local shown_src, shown_cur = src, cur
+    if cur and not cur.dir and not cur.up and src.remote then
+        local rpath = core.path_of(src, cur)
+        local key = src.remote .. "\0" .. rpath .. "\0" .. tostring(cur.size) .. "\0" .. tostring(cur.mtime)
+        s.qv_rem_file = s.qv_rem_file or {}
+        local have = s.qv_rem_file[key]
+        if have == nil then
+            s.qv_rem_file[key] = false
+            require("lvim-commander.remote").preview_copy(src.remote, rpath, cur, function(path, why)
+                if S() then
+                    S().qv_rem_file[key] = path or { why = why or "no copy" }
+                    core.refresh()
+                end
+            end)
+        end
+        if not have then
+            return { " …" }, {}
+        end
+        if type(have) == "table" then
+            return { " " .. have.why }, {}
+        end
+        -- the copy is a local file: the same code reads it
+        shown_src = { dir = vim.fn.fnamemodify(have, ":h") }
+        shown_cur = { name = vim.fn.fnamemodify(have, ":t"), size = cur.size, mtime = cur.mtime }
+    end
+    local lines, hls, ft = require("lvim-commander.preview").lines(shown_cur, shown_src)
     s.qv_ft = ft
     local total = #lines
     local visible = math.max(1, (height or 20) - 2) -- less the winbar row and the bar
@@ -439,7 +492,7 @@ local function render_quick(width, height)
         hls = shifted
     end
     -- a picture has no lines to scroll
-    if cur and require("lvim-commander.preview").picture(cur, src) then
+    if shown_cur and require("lvim-commander.preview").picture(shown_cur, shown_src) then
         return lines, hls
     end
     -- the blue bar over the text, as over a directory: which lines are shown (from – to / all), and at the right end how to scroll

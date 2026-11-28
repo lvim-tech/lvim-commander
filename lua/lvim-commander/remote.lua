@@ -83,6 +83,57 @@ function M.list(idx, cb)
     end)
 end
 
+--- List any directory of a remote (the quick view of a folder on another machine): `cb(rows)` — rows as the panels show them — or `cb(nil, why)`.
+---@param remote string
+---@param path string
+---@param hidden boolean  keep the names that start with a dot
+---@param cb fun(rows: table[]?, why: string?)
+function M.list_path(remote, path, hidden, cb)
+    plugins.call(PLUGIN, "list", { remote = remote, path = path }, function(ins, err)
+        if err or not ins then
+            return cb(nil, err or "no answer from the remote")
+        end
+        local rows = entries(ins.entries)
+        if not hidden then
+            rows = vim.tbl_filter(function(e)
+                return e.name:sub(1, 1) ~= "."
+            end, rows)
+        end
+        cb(rows)
+    end)
+end
+
+--- The copy of a remote file the quick view reads: where the plugin keeps it (`cache_file`), downloaded once when it is not there and not bigger
+--- than the plugin's `preview` setting (MB). `cb(local path)` or `cb(nil, why)`.
+---@param remote string
+---@param path string
+---@param e table  the entry (its size and time key the copy)
+---@param cb fun(local_path: string?, why: string?)
+function M.preview_copy(remote, path, e, cb)
+    plugins.call(PLUGIN, "cache_file", { remote = remote, path = path, size = e.size, mtime = e.mtime }, function(ins, err)
+        local cache = ins and ins.path
+        if err or not cache then
+            return cb(nil, err or "the remote keeps no copy")
+        end
+        if vim.uv.fs_stat(cache) then
+            return cb(cache)
+        end
+        config(function(cfg)
+            local limit = (tonumber((cfg or {}).preview) or 8) * 1024 * 1024
+            if (e.size or 0) > limit then
+                return cb(nil, ("not downloaded: %s is more than %d MB"):format(e.name, limit / 1024 / 1024))
+            end
+            M.xfer({ { "get", remote, path, cache } }, function(ok, why)
+                if ok then
+                    cb(cache)
+                else
+                    cb(nil, why or "the download failed")
+                end
+            end)
+        end)
+    end)
+end
+
 --- Run `xfer` steps (each a list of arguments, the first the verb) as one job; `cb(ok, err)` when it ends.
 ---@param steps string[][]
 ---@param cb fun(ok: boolean, err: string?)

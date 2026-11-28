@@ -82,10 +82,16 @@ function M.lines(e, p)
     if not e then
         return { " (nothing selected)" }, {}
     end
-    if p.remote or p.trash then
-        return { " " .. e.name, p.remote and " (on " .. p.remote .. ")" or " (in the trash)" }, {}
+    if p.remote then
+        return { " " .. e.name, " (on " .. p.remote .. ")" }, {}
     end
-    local path = e.up and vim.fn.fnamemodify(p.dir, ":h") or ((p.dir == "/" and "" or p.dir) .. "/" .. e.name)
+    if p.trash and not e.trash_item then
+        return { " " .. e.name, " (in the trash)" }, {}
+    end
+    -- an item of the trash is a file or folder of the trash directory: read where it is
+    local path = e.trash_item and require("lvim-commander.core").path_of(p, e)
+        or e.up and vim.fn.fnamemodify(p.dir, ":h")
+        or ((p.dir == "/" and "" or p.dir) .. "/" .. e.name)
     if e.dir then
         -- the entries as the panel shows them: folders first, each with its icon
         local dirs, files = {}, {}
