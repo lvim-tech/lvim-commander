@@ -25,6 +25,7 @@ shows pictures with lvim-image.
 >lua
     require("lvim-commander").setup({
         hidden = false, sort = "name", open = "edit", cols = { "git", "type", "size", "date" },
+        scrollbar = true,   -- a thumb right of each panel while there is more than shows
         bookmarks = { dotfiles = "~/.config" },
         keys = { copy = { "oc", "<F5>" } },
         actions = {

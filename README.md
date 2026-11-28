@@ -44,6 +44,7 @@ Optional: `lvim-image` (pictures), `lvim-picker` (the preview client, `ff` / `fg
 ```lua
 require("lvim-commander").setup({            -- optional: the defaults work
     hidden = false, sort = "name", open = "edit", cols = { "git", "type", "size", "date" },
+    scrollbar = true,                         -- a thumb right of each panel when there is more than shows (false, or { list = bool, preview = bool })
     bookmarks = { dotfiles = "~/.config" },
     keys = { copy = { "oc", "<F5>" } },       -- any command's keys, by its id (`?` lists them)
     actions = {                               -- your own commands

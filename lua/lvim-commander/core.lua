@@ -61,6 +61,8 @@ M.config = {
     notify_min = "info",
     --- file icons
     icons = true,
+    --- the scrollbar: a thumb right of a panel (and of the quick view) when there is more than shows; `true` / `false`, or `{ list = bool, preview = bool }`
+    scrollbar = true,
     --- follow changes made by other programs in the folders the panels show
     watch = true,
     --- notifications the list keeps
