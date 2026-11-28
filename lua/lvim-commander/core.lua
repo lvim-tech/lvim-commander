@@ -299,15 +299,21 @@ function M.load(idx, keep_name, quiet)
             end
             return M.toast(err, vim.log.levels.WARN)
         end
-        p.entries = list or {}
-        done()
-        watch(idx)
-        -- an unnamed tab is named after the folder it is in: the title bar follows
-        if M.hooks.retitle then
-            pcall(M.hooks.retitle)
-        end
-        pcall(function()
-            require("lvim-commander.git").read(idx) -- the marks and the branch, in the background
+        -- the colours come from the helper (`meta`): asked once, before the first draw
+        require("lvim-commander.meta").ensure(function()
+            if not (M.S and M.S.panels[idx] == p) then
+                return
+            end
+            p.entries = list or {}
+            done()
+            watch(idx)
+            -- an unnamed tab is named after the folder it is in: the title bar follows
+            if M.hooks.retitle then
+                pcall(M.hooks.retitle)
+            end
+            pcall(function()
+                require("lvim-commander.git").read(idx) -- the marks and the branch, in the background
+            end)
         end)
     end)
 end

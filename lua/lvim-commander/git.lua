@@ -76,23 +76,32 @@ function M.mark(p, e)
     return nil
 end
 
--- as lvc: the index letter green (it goes into the next commit), the work tree's M yellow, D red, A green, R blue, ? untracked teal, ! ignored dim, U red
-local X_HL = { ["?"] = "LvimCommanderComment", ["!"] = "LvimCommanderComment", U = "LvimCommanderRed" }
-local Y_HL = {
-    M = "LvimCommanderYellow", D = "LvimCommanderRed", A = "LvimCommanderGreen", R = "LvimCommanderBlue",
-    ["?"] = "LvimCommanderTeal", ["!"] = "LvimCommanderComment", U = "LvimCommanderRed",
-}
+--- The colours of the letters of a mark and the parts of the bar are the git plugin's (`meta`): lvc draws with the very same tables.
+---@return table
+local function meta()
+    return require("lvim-commander.meta").git() or {}
+end
 
+---@param name string?
+---@return string
+local function group(name)
+    return name and require("lvim-commander.highlights").group(name:match("^%S+")) or "Normal"
+end
+
+--- The group of the index's letter (the first one: it goes into the next commit).
 ---@param ch string
 ---@return string
 function M.x_hl(ch)
-    return X_HL[ch] or "LvimCommanderGreen"
+    local x = meta().x
+    return x and group(x.chars[ch] or x.default) or "Normal"
 end
 
+--- The group of the work tree's letter (the second one).
 ---@param ch string
 ---@return string
 function M.y_hl(ch)
-    return Y_HL[ch] or "Normal"
+    local y = meta().y
+    return y and group(y.chars[ch] or y.default) or "Normal"
 end
 
 --- The branch segment of the path bar: ` main ↑2 ↓1 +s ~c ?u !x`.
@@ -107,21 +116,28 @@ function M.bar_segments(p)
     if not g then
         return nil
     end
-    -- as the git plugin gives it to lvc: the branch glyph and name in magenta, a state red, ahead green, behind red
-    local out = { { " \u{e0a0} " .. (g.branch or (g.oid and ("(" .. g.oid:sub(1, 7) .. ")")) or "?"), "magenta" } }
+    -- as the git plugin gives it to lvc (its `meta` says the colours): the branch glyph and name, a state, ahead, behind, the counts
+    local bar = meta().bar
+    if not bar then
+        return nil
+    end
+    local function colour(c)
+        return (c:match("^%S+"))
+    end
+    local out = { { " \u{e0a0} " .. (g.branch or (g.oid and ("(" .. g.oid:sub(1, 7) .. ")")) or "?"), colour(bar.branch) } }
     if g.state and g.state ~= vim.NIL then
-        out[#out + 1] = { " " .. tostring(g.state):upper(), "red" }
+        out[#out + 1] = { " " .. tostring(g.state):upper(), colour(bar.state) }
     end
     if (g.ahead or 0) > 0 then
-        out[#out + 1] = { " ↑" .. g.ahead, "green" }
+        out[#out + 1] = { " ↑" .. g.ahead, colour(bar.ahead) }
     end
     if (g.behind or 0) > 0 then
-        out[#out + 1] = { " ↓" .. g.behind, "red" }
+        out[#out + 1] = { " ↓" .. g.behind, colour(bar.behind) }
     end
     local c = g.counts or {}
-    for _, spec in ipairs({ { "staged", "+", "green" }, { "changed", "~", "yellow" }, { "untracked", "?", "teal" }, { "conflicted", "!", "red" } }) do
+    for _, spec in ipairs(bar.counts) do
         if (c[spec[1]] or 0) > 0 then
-            out[#out + 1] = { " " .. spec[2] .. c[spec[1]], spec[3] }
+            out[#out + 1] = { " " .. spec[2] .. c[spec[1]], colour(spec[3]) }
         end
     end
     return out

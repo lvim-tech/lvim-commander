@@ -6,25 +6,35 @@ local core = require("lvim-commander.core")
 
 local M = {}
 
---- The columns and what each one is, in lvc's words.
-local INFO = {
-    git = "git status (the index and the work tree) (plugin lvim-fuzzy-plugin-git)",
-    type = "type (DIR · EXE · LNK · BRK · FILE)",
-    perms = "permissions (rwxr-xr-x)",
-    owner = "owner",
-    group = "group",
-    size = "size (a directory: its entries, (23))",
-    date = "date modified (deleted, in the trash)",
-}
+--- The columns, what each one is and the colour of its label: the commander core's table (`meta`), the one lvc has — by the name this plugin
+--- has always used for it (`type`, `perms`; lvc's `kind`, `mode`). Empty before the helper has answered.
+---@return { key: string, info: string, colour: string }[]
+local function table_of()
+    local out = {}
+    for _, c in ipairs((require("lvim-commander.meta").get() or {}).columns or {}) do
+        out[#out + 1] = { key = c.alias, info = c.info, colour = c.colour }
+    end
+    return out
+end
 
-M.ALL = { "git", "type", "perms", "owner", "group", "size", "date" }
+--- Every column, in the order of the table.
+---@return string[]
+function M.all()
+    return vim.tbl_map(function(c)
+        return c.key
+    end, table_of())
+end
 
 --- Every column in the order it is drawn (the shown ones are `config.cols`; the others keep their place in `config.col_order`).
 ---@return string[]
 function M.order()
     local out = {}
+    local known = {}
+    for _, c in ipairs(table_of()) do
+        known[c.key] = true
+    end
     local function add(k)
-        if INFO[k] and not vim.tbl_contains(out, k) then
+        if known[k] and not vim.tbl_contains(out, k) then
             out[#out + 1] = k
         end
     end
@@ -34,14 +44,11 @@ function M.order()
     for _, k in ipairs(core.config.cols) do
         add(k)
     end
-    for _, k in ipairs(M.ALL) do
+    for _, k in ipairs(M.all()) do
         add(k)
     end
     return out
 end
-
---- The colour of each column's label, as lvc: type blue, permissions yellow, owner orange, group teal, size cyan, the others (git, date) purple.
-local COLOUR = { type = "blue", perms = "yellow", owner = "orange", group = "teal", size = "cyan", git = "purple", date = "purple" }
 
 --- Open the dialog: the shared `lvim-ui.tabs` popup (one tab, so no tab bar) with a movable row for each column — Space / Enter ticks, J / K move.
 function M.open()
@@ -50,6 +57,10 @@ function M.open()
         return core.toast("lvim-ui is needed", vim.log.levels.WARN)
     end
     local hl = require("lvim-commander.highlights")
+    local by_key = {}
+    for _, c in ipairs(table_of()) do
+        by_key[c.key] = c
+    end
     local order = M.order()
     local shown = {}
     for _, k in ipairs(core.config.cols) do
@@ -73,11 +84,11 @@ function M.open()
     -- a tick (`bool`) row per column, in the column's own colour (dim when it does not show)
     local rows = {}
     for _, k in ipairs(order) do
-        local colour = hl.group(COLOUR[k] or "purple")
+        local colour = hl.group(by_key[k] and by_key[k].colour or "purple")
         rows[#rows + 1] = {
             type = "bool",
             name = "col_" .. k,
-            label = INFO[k],
+            label = by_key[k] and by_key[k].info or k,
             value = shown[k] == true,
             movable = true,
             text_hl = shown[k] and colour or "LvimCommanderComment",
