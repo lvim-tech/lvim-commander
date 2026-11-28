@@ -396,7 +396,7 @@ local function render_quick(width, height)
     local s = S()
     local cur = core.current(s.active)
     local src = s.panels[s.active]
-    s.qv_pseudo, s.qv_ft = nil, nil
+    s.qv_pseudo, s.qv_ft, s.qv_scroll = nil, nil, nil
     -- a directory is shown as a panel is: the same rows, columns and colours, no selection
     if cur and cur.dir and not src.remote and (not src.trash or cur.trash_item) then
         local path = core.path_of(src, cur)
@@ -480,6 +480,7 @@ local function render_quick(width, height)
     local visible = math.max(1, (height or 20) - 2) -- less the winbar row and the bar
     local off = math.max(0, math.min(s.qv_off or 0, math.max(0, total - visible)))
     s.qv_off = off
+    s.qv_scroll = { off = off, total = total, rows = visible, top = 2, bottom = 0 } -- (the winbar and the blue bar are above the text)
     if off > 0 then
         lines = vim.list_slice(lines, off + 1)
         local shifted = {}
@@ -870,6 +871,26 @@ local function provider(idx)
             end
             return a, b
         end,
+        -- the scrollbar of the panel (lvim-ui): the rows of the panel (or of the folder / text shown in its place) over what shows
+        scroll = function(pan)
+            local s = S()
+            if not (s and pan.win and api.nvim_win_is_valid(pan.win)) then
+                return nil
+            end
+            local h = api.nvim_win_get_height(pan.win)
+            local previewing = s.quick and idx ~= s.active and not s.zoom
+            if previewing then
+                if s.qv_pseudo then
+                    return { off = s.qv_off or 0, total = #core.rows(s.qv_pseudo), rows = math.max(1, h - 3), top = 2, bottom = 1 }
+                end
+                return s.qv_scroll
+            end
+            local p = s.panels[idx]
+            if not p then
+                return nil
+            end
+            return { off = (p.top or 1) - 1, total = #core.rows(p), rows = math.max(1, h - 3), top = 2, bottom = 1 }
+        end,
         on_click = function(_, _, line)
             require("lvim-commander.commands").select_row(idx, line)
         end,
@@ -984,6 +1005,7 @@ function M.build(layout)
         header = header_spec(),
         header_air = false,
         border = surface.FRAME_BORDER,
+        scrollbar = core.config.scrollbar,
         -- the line between the panels: dragged with the mouse, moved with <S-Left> / <S-Right> (as in lvc), kept per tab
         divider = (not s.zoom) and {
             first = "left",
@@ -1099,6 +1121,24 @@ function M.open(opts)
     end
     core.hooks.retitle = M.retitle
     M.build(opts.layout)
+end
+
+--- Put the scrollbars on or off as `core.config.scrollbar` says, on the open commander (the settings panel's switch).
+function M.apply_scrollbar()
+    local s = S()
+    if not (s and s.st) then
+        return
+    end
+    local sb = require("lvim-ui.scrollbar")
+    for _, pan in ipairs(s.st.panels or {}) do
+        local on = sb.enabled(core.config.scrollbar, pan.id == "preview" and "preview" or "list")
+        if on then
+            sb.attach(pan, true)
+            sb.update(pan)
+        else
+            sb.detach(pan)
+        end
+    end
 end
 
 --- Close the commander.

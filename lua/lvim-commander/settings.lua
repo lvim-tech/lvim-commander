@@ -6,7 +6,7 @@ local core = require("lvim-commander.core")
 
 local M = {}
 
-local KEYS = { "hidden", "sort", "open", "cols", "col_order", "watch", "delete", "key_hints", "cd_on_quit", "notify_min", "icons" }
+local KEYS = { "hidden", "sort", "open", "cols", "col_order", "watch", "delete", "key_hints", "cd_on_quit", "notify_min", "icons", "scrollbar" }
 
 local function path()
     return vim.fn.stdpath("state") .. "/lvim-commander/settings.json"
@@ -60,6 +60,7 @@ local function build()
             rows = {
                 select("open", "a file opens with", OPENS, c.open),
                 bool("key_hints", "key hints after the first letter of a group", c.key_hints ~= false),
+                bool("scrollbar", "scrollbars beside the panels", c.scrollbar ~= false),
             },
         },
         {
@@ -96,12 +97,15 @@ end
 local function changed(row, handle)
     local c = core.config
     local name, v = row.name, row.value
-    if name == "key_hints" or name == "cd_on_quit" or name == "hidden" or name == "icons" then
+    if name == "key_hints" or name == "cd_on_quit" or name == "hidden" or name == "icons" or name == "scrollbar" then
         c[name] = v == true
     else
         c[name] = v
     end
     M.save()
+    if name == "scrollbar" then
+        require("lvim-commander.ui").apply_scrollbar()
+    end
     core.refresh()
 end
 
