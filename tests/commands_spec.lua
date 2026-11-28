@@ -55,3 +55,21 @@ it("has no key that is the start of another (a chord is read to its end)", funct
         end
     end
 end)
+
+describe("lvim-commander.commands: the documents")
+
+it("writes every key of every command in README.md and doc/lvim-commander.txt (scripts/docs_check.lua says which)", function()
+    local root = vim.fn.fnamemodify(debug.getinfo(1, "S").source:sub(2), ":p:h:h")
+    local function read(p)
+        return table.concat(vim.fn.readfile(root .. "/" .. p), "\n")
+    end
+    local readme, doc = read("README.md"), read("doc/lvim-commander.txt")
+    for _, c in ipairs(commands.list) do
+        if not c.id:match("^tab_%d$") then -- the numbered tabs are one row (`t1` … `t9`)
+            for _, k in ipairs(c.keys) do
+                truthy(readme:find("`" .. k .. "`", 1, true), "README.md lacks " .. k .. " (" .. c.id .. ")")
+                truthy(doc:find(k, 1, true), "doc lacks " .. k .. " (" .. c.id .. ")")
+            end
+        end
+    end
+end)

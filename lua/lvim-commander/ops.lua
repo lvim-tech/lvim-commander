@@ -122,20 +122,21 @@ end
 --- Copy or move the targets to the other panel's directory (the target can be edited, and may end in a rename mask).
 ---@param idx integer
 ---@param kind "copy"|"move"
-function M.transfer(idx, kind)
+---@param to? string  a folder to start from instead of the other panel's (the folder of another running lvc)
+function M.transfer(idx, kind, to)
     local ts = core.targets(idx)
     if #ts == 0 then
         return
     end
     local other = S().panels[core.other(idx)]
-    if other.trash then
+    if not to and other.trash then
         return core.toast("choose a folder on the other panel")
     end
-    if S().panels[idx].remote or other.remote then
-        return require("lvim-commander.remote").transfer(idx, kind, ts, other.dir)
+    if S().panels[idx].remote or (not to and other.remote) then
+        return require("lvim-commander.remote").transfer(idx, kind, ts, to or other.dir)
     end
     local label = kind == "copy" and "Copy" or "Move"
-    core.input(("%s %s to:"):format(label, things(#ts)), other.dir .. "/", function(dest)
+    core.input(("%s %s to:"):format(label, things(#ts)), (to or other.dir) .. "/", function(dest)
         local mask
         local base, last = dest:match("^(.*/)([^/]*)$")
         if last and last:find("[%*]") then

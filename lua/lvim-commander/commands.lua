@@ -557,6 +557,29 @@ M.list = {
     { id = "tab_next", keys = { "tn" }, title = "the next tab", run = function() ui().switch_tab(S().tab % #S().tabs + 1) end },
     { id = "tab_prev", keys = { "tp" }, title = "the previous tab", run = function() ui().switch_tab((S().tab - 2) % #S().tabs + 1) end },
     { id = "tab_close", keys = { "td" }, title = "close the tab", run = function() ui().close_tab() end },
+    { id = "instances", keys = { "ti" }, title = "the other running lvc: go to its directory, bring it here, copy / move the marked to it", run = function(i)
+        local inst = require("lvim-commander.instances")
+        inst.peers(function(peers)
+            if #peers == 0 then return core.toast("no other lvc runs") end
+            local function tilde(p) return (p:gsub("^" .. vim.pesc(vim.env.HOME or "\0"), "~")) end
+            local items = vim.tbl_map(function(p) return ("%d   %s | %s"):format(p.pid, tilde(p.left), tilde(p.right)) end, peers)
+            core.select(items, "Other lvc", function(_, n)
+                local peer = peers[n]
+                local dir = inst.dir_of(peer)
+                local acts = { ("Go to its directory (%s)"):format(tilde(dir)), "Bring it to this directory", "Copy the marked into its directory", "Move the marked into its directory" }
+                core.select(acts, "lvc " .. peer.pid, function(_, k)
+                    if k == 1 then
+                        if vim.fn.isdirectory(dir) == 1 then core.go(i, dir) else core.toast("not a directory here: " .. dir, vim.log.levels.WARN) end
+                    elseif k == 2 then
+                        if P(i).remote or P(i).trash then return core.toast("this panel is not a folder of this machine", vim.log.levels.WARN) end
+                        inst.send(peer.pid, { "cd " .. P(i).dir }, function(ok, err) if not ok then core.toast(err, vim.log.levels.ERROR) end end)
+                    else
+                        ops.transfer(i, k == 3 and "copy" or "move", dir)
+                    end
+                end)
+            end)
+        end)
+    end },
     { id = "tab_rename", keys = { "te", "oR" }, title = "rename the tab (empty: the directory's name again)", run = function()
         vim.ui.input({ prompt = "Tab name ", default = S().tabs[S().tab].name or "" }, function(v)
             if v ~= nil then ui().rename_tab(v) end
@@ -800,7 +823,7 @@ end
 --- The labels of the group bars, as lvc's (short: the whole bar of a group fits one row), and the order of the buttons in each group.
 local SHORT = {
     tab_new = "new tab", tab_next = "next tab", tab_prev = "previous tab", tab_close = "close tab", tab_rename = "rename tab", tab_left = "tab left",
-    tab_right = "tab right", tab_1 = "tab number",
+    tab_right = "tab right", tab_1 = "tab number", instances = "other lvc",
     mark_all = "mark all", mark_invert = "invert marks", mark_glob = "mark glob", unmark_glob = "unmark glob",
     compress = "compress", extract = "extract", chmod = "mode", chown = "owner", symlink = "symlink", retarget = "retarget", command = "run command", shell = "shell",
     undo = "undo", redo = "redo", restore = "restore", empty_trash = "empty trash", purge = "delete for good", quit = "quit",
@@ -824,7 +847,7 @@ local SHORT = {
 
 --- The order of a group's buttons (the first level), as lvc's bar: ids; the commands not named follow in the order of the registry.
 local ORDER = {
-    t = { "tab_new", "tab_next", "tab_prev", "tab_close", "tab_rename", "tab_left", "tab_right", "tab_1" },
+    t = { "tab_new", "tab_next", "tab_prev", "tab_close", "tab_rename", "tab_left", "tab_right", "tab_1", "instances" },
     m = { "mark_all", "mark_invert", "mark_glob", "unmark_glob" },
     a = { "compress", "extract", "chmod", "chown", "symlink", "retarget", "command", "undo", "redo", "shell", "restore", "empty_trash", "quit" },
     y = { "yank", "cut", "clip_path", "clip_name", "clip_dir" },

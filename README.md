@@ -7,7 +7,8 @@ this plugin only draws, with `lvim-ui`, and shows pictures with `lvim-image`.
 
 - Two panels in a float (or the `area` / `bottom` docks), each with its directory, cursor, marks, filter and history; the quick view shows the
   entry under the cursor in place of the other panel: text, a directory, and what the preview plugins answer for the rest — facts, a table,
-  an archive's tree, and **the picture itself** (kitty, through `lvim-image`).
+  an archive's tree, and **the picture itself** (kitty, through `lvim-image`). A folder or a file on another machine is shown too (the folder is
+  listed by the remote plugin, the file is downloaded once, up to its `preview` size, and read as a local one), and so is a folder in the trash.
 - The look of the picker: its tinted rows, its mark glyph, its icons and their colours, the yellow bars with the path and the branch, the row
   with the mode, owner, size and date of the entry under the cursor.
 - Columns beside the names: git, size, date, permissions, owner, group — each coloured as in lvc (size by magnitude, date by age).
@@ -102,7 +103,7 @@ top bar are buttons. `?` lists everything, `oo` is a menu of every command.
 
 | Keys | |
 |---|---|
-| `<S-Left>` `<S-Right>` | move the line between the panels (3 % a step; drag it with the mouse); each tab keeps its own |
+| `<S-Left>` `<S-Right>` `<C-Left>` `<C-Right>` | move the line between the panels (3 % a step; drag it with the mouse); each tab keeps its own |
 | `vv` `<F2>` | the quick view on / off |
 | `J` `<C-e>` | scroll the quick view down |
 | `K` `<C-y>` | scroll the quick view up |
@@ -118,6 +119,7 @@ top bar are buttons. `?` lists everything, `oo` is a menu of every command.
 | `vl` | the long view: permissions, owner and group on / off |
 | `vH` | hide / show the keys of a group in the bar |
 | `vd` | compare the two directories (name, size, time) |
+| `vD` | diff the file under the cursor with the one of the same name in the other panel |
 | `vb` | synchronized browsing: the other panel follows |
 
 ### Operations
@@ -181,6 +183,7 @@ top bar are buttons. `?` lists everything, `oo` is a menu of every command.
 | `gd` | devices: disks, mounts, phones (mount, go into) |
 | `gC` | connect to smb:// sftp:// ftp:// dav:// with gvfs |
 | `rl` | remote: connect (the connections list) |
+| `rc` | remote: connect (the connections list) |
 | `ra` | remote: a new connection (written into the shared file) |
 | `re` | remote: change the connections (opens the file) |
 | `rd` | remote: delete a connection |
@@ -198,7 +201,8 @@ top bar are buttons. `?` lists everything, `oo` is a menu of every command.
 | `te` `oR` | rename the tab (empty: the directory's name again) |
 | `t<` | move the tab left |
 | `t>` | move the tab right |
-| `t1` … `t9` | go to tab 1 |
+| `t1` … `t9` | go to tab N (`t2` is tab 2) |
+| `ti` | the other running lvc: go to its directory, bring it here, copy / move the marked to it |
 
 ### git (the git plugin)
 
