@@ -10,5 +10,6 @@ boot=$here/../lvim-fuzzy-plugin/scripts/bootstrap.sh
 if [ -f "$boot" ]; then
     sh "$boot" $parts
 else
-    curl -fsSL https://raw.githubusercontent.com/lvim-tech/lvim-fuzzy-plugin/main/scripts/bootstrap.sh | sh -s -- $parts
+    tmp=$(mktemp) && curl -fsSL https://raw.githubusercontent.com/lvim-tech/lvim-fuzzy-plugin/main/scripts/bootstrap.sh -o "$tmp" || { echo "install: cannot fetch bootstrap.sh (no network?)" >&2; rm -f "$tmp"; exit 1; }
+    rc=0; sh "$tmp" $parts || rc=$?; rm -f "$tmp"; [ "$rc" -eq 0 ] || exit "$rc"
 fi

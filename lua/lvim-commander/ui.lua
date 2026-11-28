@@ -62,36 +62,43 @@ local function group(name)
     return require("lvim-commander.highlights").group(name)
 end
 
---- The size's colour by its text, as lvc colours it: bytes dim, K green, M yellow, G / T red.
----@param text string  `human(size)`
----@return string
-local function size_hl(text)
-    local last = text:sub(-1)
-    if last == "K" then
-        return group("green")
-    elseif last == "M" then
-        return group("yellow")
-    elseif last == "G" or last == "T" then
-        return group("red")
-    end
-    return group("comment")
+--- The tables of colours the helper has told (`lvim-commander.meta`): lvc draws with the very same ones. `{}` before the answer (a name then
+--- keeps the text's own colour).
+---@return table
+local function meta()
+    return require("lvim-commander.meta").get() or {}
 end
 
---- The date's colour by age, as lvc: today green, this week teal, this month blue, this year purple, older dim.
+--- The highlight group of a palette name from the tables, or nil.
+---@param name string?
+---@return string?
+local function colour(name)
+    return name and group(name) or nil
+end
+
+--- The size's colour by its unit (the helper's `size` table): bytes dim.
+---@param text string  `human(size)`
+---@return string?
+local function size_hl(text)
+    local s = meta().size
+    return s and colour(s.units[text:sub(-1)] or s.bytes) or nil
+end
+
+--- The date's colour by age (the helper's `age` steps, youngest first).
 ---@param t number
----@return string
+---@return string?
 local function date_hl(t)
-    local age = os.time() - t
-    if age < 86400 then
-        return group("green")
-    elseif age < 7 * 86400 then
-        return group("teal")
-    elseif age < 31 * 86400 then
-        return group("blue")
-    elseif age < 365 * 86400 then
-        return group("purple")
+    local a = meta().age
+    if not a then
+        return nil
     end
-    return group("comment")
+    local age = os.time() - t
+    for _, step in ipairs(a.steps) do
+        if age < step[1] then
+            return colour(step[2])
+        end
+    end
+    return colour(a.older)
 end
 
 --- `drwxr-xr-x` with a colour per meaning, as lvc: the type, r yellow, w red, x green, the special bits magenta, `-` dim.
@@ -99,25 +106,22 @@ end
 ---@return { [1]: integer, [2]: integer, [3]: string }[]  spans in bytes of `mode`
 local function mode_spans(mode)
     local spans = {}
+    local p = meta().perms
+    if not p then
+        return spans
+    end
     for i = 1, #mode do
         local ch = mode:sub(i, i)
+        -- as the helper's `perms`: a dash dim, the type letter (first) by its table, a right by its letter, any other first letter its own colour
         local hl
         if ch == "-" then
-            hl = "comment"
-        elseif ch == "d" and i == 1 then
-            hl = "blue"
-        elseif ch == "l" and i == 1 then
-            hl = "cyan"
-        elseif ch == "r" then
-            hl = "yellow"
-        elseif ch == "w" then
-            hl = "red"
-        elseif ch == "x" then
-            hl = "green"
-        elseif ch == "s" or ch == "S" or ch == "t" or ch == "T" then
-            hl = "magenta"
+            hl = meta().dim
+        elseif i == 1 and p.type[ch] then
+            hl = p.type[ch]
+        elseif p.chars[ch] then
+            hl = p.chars[ch]
         elseif i == 1 then
-            hl = "orange"
+            hl = p.type_other
         end
         if hl then
             spans[#spans + 1] = { i - 1, i, group(hl) }
@@ -164,21 +168,28 @@ local function columns(e, p)
                 end
             end
         elseif c == "type" then
-            local t, hl = "FILE", "yellow"
+            -- which kind it is (the helper's `kinds`: its text and its colour)
+            local which = "file"
             if e.broken == true then
-                t, hl = "BRK", "red"
+                which = "broken"
             elseif e.kind == "link" or (e.target and e.target ~= vim.NIL) then
-                t, hl = "LNK", "cyan"
+                which = "link"
             elseif e.dir then
-                t, hl = "DIR", "blue"
+                which = "dir"
             elseif bit.band(e.mode or 0, 73) ~= 0 then
-                t, hl = "EXE", "green"
+                which = "exec"
             end
-            out[#out + 1] = { ("%-4s"):format(t), group(hl) }
+            local k
+            for _, c2 in ipairs(meta().kinds or {}) do
+                if c2.name == which then
+                    k = c2
+                end
+            end
+            out[#out + 1] = { ("%-4s"):format(k and k.text or which:upper()), k and group(k.colour) or nil }
         elseif c == "size" then
             local w = p._size_w or 8
             if e.dir then
-                out[#out + 1] = { ("%" .. w .. "s"):format((e.count and e.count ~= vim.NIL) and ("(" .. e.count .. ")") or "(?)"), group("blue") }
+                out[#out + 1] = { ("%" .. w .. "s"):format((e.count and e.count ~= vim.NIL) and ("(" .. e.count .. ")") or "(?)"), colour(meta().dir_size) }
             else
                 local h = human(e.size or 0)
                 out[#out + 1] = { ("%" .. w .. "s"):format(h), size_hl(h) }
@@ -190,9 +201,10 @@ local function columns(e, p)
             out[#out + 1] = { m, nil, spans = mode_spans(m) }
         elseif c == "owner" then
             local o = id_name("u", e.uid or 0)
-            out[#out + 1] = { ("%-10s"):format(o:sub(1, 10)), group((e.uid or 0) == 0 and "red" or "orange") }
+            local who = meta().owner
+            out[#out + 1] = { ("%-10s"):format(o:sub(1, 10)), who and colour((e.uid or 0) == 0 and who.root or who.other) or nil }
         elseif c == "group" then
-            out[#out + 1] = { ("%-8s"):format(id_name("g", e.gid or 0):sub(1, 8)), group("teal") }
+            out[#out + 1] = { ("%-8s"):format(id_name("g", e.gid or 0):sub(1, 8)), colour(meta().group) }
         end
     end
     return out
@@ -216,24 +228,34 @@ local function info_line(e)
     end
     line = line .. mode .. "  "
     local function put(text, hl)
-        spans[#spans + 1] = { #line, #line + #text, group(hl) }
+        if hl then
+            spans[#spans + 1] = { #line, #line + #text, group(hl) }
+        end
         line = line .. text
     end
     local user = id_name("u", e.uid or 0)
-    put(user, (e.uid or 0) == 0 and "red" or "orange")
-    put(":", "comment")
-    put(id_name("g", e.gid or 0), "teal")
+    local m = meta()
+    local who = m.owner or {}
+    put(user, (e.uid or 0) == 0 and who.root or who.other)
+    put(":", m.dim)
+    put(id_name("g", e.gid or 0), m.group)
     line = line .. "  "
     if e.dir then
-        put("DIR", "blue")
+        put("DIR", m.dir_size)
     else
         local h = human(e.size or 0)
-        spans[#spans + 1] = { #line, #line + #h, size_hl(h) }
+        local sh = size_hl(h)
+        if sh then
+            spans[#spans + 1] = { #line, #line + #h, sh }
+        end
         line = line .. h
     end
     line = line .. "  "
     local d = os.date("%Y-%m-%d %H:%M", e.mtime or 0)
-    spans[#spans + 1] = { #line, #line + #d, date_hl(e.mtime or 0) }
+    local dh = date_hl(e.mtime or 0)
+    if dh then
+        spans[#spans + 1] = { #line, #line + #d, dh }
+    end
     line = line .. d
     return line, spans
 end
