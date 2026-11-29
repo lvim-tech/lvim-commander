@@ -323,7 +323,7 @@ local function render_panel(idx, width, height, pseudo)
     if not pseudo then
         hls[#hls + 1] = { 0, 0, icon_end, "LvimUiPickerPrompt", 125 }
     end
-    -- when the panel is too narrow the columns disappear in the order of `config.col_drop` (the first goes first) until the names have room
+    -- when the panel is too narrow the columns disappear by `config.col_rank` (the least important goes first) until the names have room
     local skip = {}
     do
         local sample
@@ -334,7 +334,9 @@ local function render_panel(idx, width, height, pseudo)
             end
         end
         if sample then
-            for _, k in ipairs(require("lvim-commander.columns").drop_order()) do
+            local rank = require("lvim-commander.columns").importance()
+            for ri = #rank, 1, -1 do
+                local k = rank[ri]
                 local cw = 0
                 for _, c in ipairs(columns(sample, p, skip)) do
                     cw = cw + vim.fn.strdisplaywidth(c[1]) + 1
