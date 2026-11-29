@@ -1,5 +1,5 @@
 --- The columns dialog (`vc`), as lvc has it: a small popup of every column with `[x]` / `[ ]`, `Space` ticks, `J` / `K` move the column in
---- the order it is drawn (the second tab: the order they disappear in when the width runs out), `j` / `k` choose, `Esc` closes. The choice and the order are kept (settings.json).
+--- the order it is drawn (the second tab: their importance — what stays when the width runs out), `j` / `k` choose, `Esc` closes. The choice and the order are kept (settings.json).
 ---@module "lvim-commander.columns"
 
 local core = require("lvim-commander.core")
@@ -50,10 +50,10 @@ function M.order()
     return out
 end
 
---- The columns in the order they DISAPPEAR in when a panel is too narrow (the first goes first): `config.col_drop`, then every other column by
---- the default (git, group, owner, perms, type, date, size). The order they are drawn in (`order`) is a different thing.
+--- The columns by importance, the most important first: `config.col_rank`, then every other column by the default (size, date, type, perms,
+--- owner, group, git). When a panel is too narrow the LAST ones disappear first. It is not the order they are drawn in (`order`).
 ---@return string[]
-function M.drop_order()
+function M.importance()
     local out = {}
     local known = {}
     for _, k in ipairs(M.all()) do
@@ -64,10 +64,10 @@ function M.drop_order()
             out[#out + 1] = k
         end
     end
-    for _, k in ipairs(core.config.col_drop or {}) do
+    for _, k in ipairs(core.config.col_rank or {}) do
         add(k)
     end
-    for _, k in ipairs({ "git", "group", "owner", "perms", "type", "date", "size" }) do
+    for _, k in ipairs({ "size", "date", "type", "perms", "owner", "group", "git" }) do
         add(k)
     end
     for _, k in ipairs(M.all()) do
@@ -122,8 +122,8 @@ function M.open()
         }
     end
 
-    -- the second tab: the same columns in the order they disappear in (J / K move one: the top one goes first)
-    local drop = M.drop_order()
+    -- the second tab: the same columns by importance (J / K move one: the top one is the last to go)
+    local drop = M.importance()
     local drop_rows = {}
     for _, k in ipairs(drop) do
         drop_rows[#drop_rows + 1] = {
@@ -140,7 +140,7 @@ function M.open()
         title_pos = "center",
         tabs = {
             { name = "columns", label = "Columns", rows = rows },
-            { name = "drop", label = "Goes first", rows = drop_rows },
+            { name = "drop", label = "Importance", rows = drop_rows },
         },
         footer_hints = true,
         on_change = function(row)
@@ -158,7 +158,7 @@ function M.open()
                 end
             end
             if #newdrop > 0 then
-                core.config.col_drop = newdrop
+                core.config.col_rank = newdrop
                 require("lvim-commander.settings").save()
                 core.refresh()
                 return

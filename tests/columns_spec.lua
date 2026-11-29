@@ -1,9 +1,9 @@
--- lvim-commander.columns: the order the columns DISAPPEAR in is its own list (`col_drop`), apart from the order they are drawn in.
+-- lvim-commander.columns: the order the columns DISAPPEAR in is its own list (`col_rank`), apart from the order they are drawn in.
 
 local columns = require("lvim-commander.columns")
 local core = require("lvim-commander.core")
 
-describe("lvim-commander.columns: the order they disappear in")
+describe("lvim-commander.columns: importance")
 
 it("names every column, the user's first and the others by the default", function()
     package.loaded["lvim-commander.meta"] = {
@@ -13,10 +13,10 @@ it("names every column, the user's first and the others by the default", functio
     }
     package.loaded["lvim-commander.columns"] = nil
     columns = require("lvim-commander.columns")
-    core.config.col_drop = {}
-    eq("git,group,owner,perms,type,date,size", table.concat(columns.drop_order(), ","))
-    core.config.col_drop = { "date", "nope" }
-    eq("date,git,group,owner,perms,type,size", table.concat(columns.drop_order(), ","))
-    core.config.col_drop = {}
+    core.config.col_rank = {}
+    eq("size,date,type,perms,owner,group,git", table.concat(columns.importance(), ","))
+    core.config.col_rank = { "date", "nope" }
+    eq("date,size,type,perms,owner,group,git", table.concat(columns.importance(), ","))
+    core.config.col_rank = {}
     package.loaded["lvim-commander.meta"] = nil
 end)

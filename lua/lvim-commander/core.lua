@@ -51,9 +51,9 @@ M.config = {
     open = "edit",
     --- the columns beside the names, in order: git | type | size | date | perms | owner | group
     cols = { "git", "type", "size", "date" },
-    --- the order the columns DISAPPEAR in when a panel is too narrow, the first one first (the ones not named go after, git, group, owner, perms,
-    --- type, date, size); it is not the order they are drawn in (`col_order`)
-    col_drop = {},
+    --- the columns by importance, the most important first: when a panel is too narrow the last ones disappear first (the ones not named
+    --- follow: size, date, type, perms, owner, group, git); it is not the order they are drawn in (`col_order`)
+    col_rank = {},
     --- the quick view continues a long line of a text file on the next rows (false = cut at the edge)
     preview_wrap = true,
     --- what Delete does: "trash" | "direct" (for good)
