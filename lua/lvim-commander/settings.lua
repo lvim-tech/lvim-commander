@@ -6,7 +6,7 @@ local core = require("lvim-commander.core")
 
 local M = {}
 
-local KEYS = { "hidden", "sort", "open", "cols", "col_order", "watch", "delete", "key_hints", "cd_on_quit", "notify_min", "icons", "scrollbar" }
+local KEYS = { "hidden", "sort", "open", "cols", "col_order", "col_drop", "watch", "delete", "key_hints", "cd_on_quit", "notify_min", "icons", "scrollbar" }
 
 local function path()
     return vim.fn.stdpath("state") .. "/lvim-commander/settings.json"
