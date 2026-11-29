@@ -938,6 +938,11 @@ local function provider(idx)
                     sync_picture(pan)
                 end
                 set_winbar(idx, pan, previewing)
+                -- the quick view of a text file continues a long line on the next rows (not a directory: its rows are columns)
+                pcall(function()
+                    vim.wo[pan.win].wrap = previewing and not s.qv_pseudo and not s.placement and core.config.preview_wrap ~= false
+                    vim.wo[pan.win].showbreak = ""
+                end)
                 -- the quick view of a text file is highlighted by its filetype (without attaching a language server)
                 pcall(function()
                     require("lvim-ui.preview").set_syntax(pan.buf, previewing and s.qv_ft or nil)
