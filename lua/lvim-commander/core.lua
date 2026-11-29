@@ -51,6 +51,8 @@ M.config = {
     open = "edit",
     --- the columns beside the names, in order: git | type | size | date | perms | owner | group
     cols = { "git", "type", "size", "date" },
+    --- the quick view continues a long line of a text file on the next rows (false = cut at the edge)
+    preview_wrap = true,
     --- what Delete does: "trash" | "direct" (for good)
     delete = "trash",
     --- the footer shows a group's keys after its first letter
