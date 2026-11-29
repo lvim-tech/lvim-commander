@@ -148,14 +148,17 @@ end
 --- The columns beside a name: `{ text, hl, spans? }` parts in the order of `config.cols`.
 ---@param e table
 ---@param p LvimCommanderPanel
+---@param skip? table<string, boolean>  the columns left out (the panel is too narrow for them)
 ---@return table[]
-local function columns(e, p)
+local function columns(e, p, skip)
     local out = {}
     if e.up then
         return out
     end
     for _, c in ipairs(core.config.cols) do
-        if c == "git" then
+        if skip and skip[c] then
+            -- left out
+        elseif c == "git" then
             if p.git then
                 local x, y = require("lvim-commander.git").mark(p, e)
                 -- two cells, the letters right-aligned: both when the index and the work tree both have something, else the one letter in
@@ -320,6 +323,29 @@ local function render_panel(idx, width, height, pseudo)
     if not pseudo then
         hls[#hls + 1] = { 0, 0, icon_end, "LvimUiPickerPrompt", 125 }
     end
+    -- when the panel is too narrow the columns disappear in the order of `config.col_drop` (the first goes first) until the names have room
+    local skip = {}
+    do
+        local sample
+        for li = p.top, math.min(#all, p.top + vh - 1) do
+            if not all[li].up then
+                sample = all[li]
+                break
+            end
+        end
+        if sample then
+            for _, k in ipairs(require("lvim-commander.columns").drop_order()) do
+                local cw = 0
+                for _, c in ipairs(columns(sample, p, skip)) do
+                    cw = cw + vim.fn.strdisplaywidth(c[1]) + 1
+                end
+                if (width or 40) - cw - 5 >= 14 then
+                    break
+                end
+                skip[k] = true
+            end
+        end
+    end
     for li = p.top, math.min(#all, p.top + vh - 1) do
         local e = all[li]
         local i = li - p.top + 1 + fr
@@ -329,7 +355,7 @@ local function render_panel(idx, width, height, pseudo)
         glyph = glyph or ""
         local gtxt = glyph ~= "" and (glyph .. " ") or ""
         local lead = marked and marker or " "
-        local cols = columns(e, p)
+        local cols = columns(e, p, skip)
         local cw = 0
         for _, c in ipairs(cols) do
             cw = cw + vim.fn.strdisplaywidth(c[1]) + 1
