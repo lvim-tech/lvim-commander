@@ -710,7 +710,26 @@ local function set_winbar(idx, pan, previewing)
     local tail = vim.fn.fnamemodify(p.dir, ":t")
     tail = tail ~= "" and tail or "/"
     -- as lvc: the sort, and `· hidden` only while the hidden files show
-    local right = ("%s%s%s%s"):format(
+    -- the row of the cursor of the rows shown (`..` is none), as lvc's bar has it: "7/25", with a filter "7/12 (25)"
+    local rows_ = core.rows(p)
+    local shown, pos = 0, 0
+    for i, e in ipairs(rows_) do
+        if not e.up then
+            shown = shown + 1
+            if i <= (p.sel or 0) then
+                pos = pos + 1
+            end
+        end
+    end
+    local all = 0
+    for _, e in ipairs(p.entries or {}) do
+        if not e.up then
+            all = all + 1
+        end
+    end
+    local count = (p.query ~= "" and all ~= shown) and ("%d/%d (%d) · "):format(pos, shown, all) or ("%d/%d · "):format(pos, shown)
+    local right = ("%s%s%s%s%s"):format(
+        count,
         p.sort,
         p.hidden and " · hidden" or "",
         p.reverse and " ↑" or "",
