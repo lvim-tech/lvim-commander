@@ -18,6 +18,10 @@ move, trash, delete, undo, archives); the shared plugins (`lvim-plugin host`)
 give git, remotes, devices and the previews; the plugin draws with lvim-ui and
 shows pictures with lvim-image.
 
+Requires Neovim >= 0.12, lvim-ui, lvim-utils and lvim-picker
+(lvim-fuzzy-picker). Optional: lvim-image (pictures), lvim-space (tabs per
+project).
+
   :LvimCommander [toggle] [float|area|bottom] [left] [right]
 
 ==============================================================================
