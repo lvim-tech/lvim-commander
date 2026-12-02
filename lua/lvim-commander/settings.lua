@@ -112,10 +112,7 @@ end
 --- Open the settings panel.
 ---@param tab? string
 function M.panel(tab)
-    local ok, ui = pcall(require, "lvim-ui")
-    if not ok then
-        return core.toast("lvim-ui is needed for the settings panel", vim.log.levels.WARN)
-    end
+    local ui = require("lvim-ui")
     local handle
     handle = ui.tabs({
         title = "Commander settings",

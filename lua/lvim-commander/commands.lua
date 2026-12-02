@@ -731,10 +731,7 @@ end
 ---@param idx integer
 ---@param kind "files"|"grep"
 function M.find(idx, kind)
-    local ok, picker = pcall(require, "lvim-picker")
-    if not ok then
-        return core.toast("lvim-picker is not installed", vim.log.levels.WARN)
-    end
+    local picker = require("lvim-picker")
     local dir = P(idx).dir
     local was = vim.fn.getcwd()
     local function back()

@@ -78,10 +78,7 @@ end
 
 --- Open the dialog: the shared `lvim-ui.tabs` popup (one tab, so no tab bar) with a movable row for each column — Space / Enter ticks, J / K move.
 function M.open()
-    local ok, ui = pcall(require, "lvim-ui")
-    if not ok then
-        return core.toast("lvim-ui is needed", vim.log.levels.WARN)
-    end
+    local ui = require("lvim-ui")
     local hl = require("lvim-commander.highlights")
     local by_key = {}
     for _, c in ipairs(table_of()) do

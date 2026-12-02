@@ -4,7 +4,7 @@
 
 local M = {}
 
---- The icon of an entry, as `glyph, hl`; nil when icons are off or no provider is there.
+--- The icon of an entry, as `glyph, hl`; nil when icons are off.
 ---@param name string
 ---@param is_dir boolean
 ---@return string?, string?
@@ -12,12 +12,8 @@ function M.of(name, is_dir)
     if require("lvim-commander.core").config.icons == false then
         return nil
     end
-    local ok, iconlib = pcall(require, "lvim-utils.icons")
-    if not ok then
-        return nil
-    end
-    local okc, pcfg = pcall(require, "lvim-picker.config")
-    pcfg = okc and pcfg or {}
+    local iconlib = require("lvim-utils.icons")
+    local pcfg = require("lvim-picker.config")
     if pcfg.show_icons == false then
         return nil
     end
@@ -36,12 +32,8 @@ end
 ---@param bar_hl string  the highlight group of the bar segment the icon sits in
 ---@return string
 function M.bar(name, is_dir, bar_hl)
-    local ok, iconlib = pcall(require, "lvim-utils.icons")
-    if not ok then
-        return ""
-    end
-    local okc, pcfg = pcall(require, "lvim-picker.config")
-    pcfg = okc and pcfg or {}
+    local iconlib = require("lvim-utils.icons")
+    local pcfg = require("lvim-picker.config")
     if pcfg.show_icons == false then
         return ""
     end
