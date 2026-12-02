@@ -131,25 +131,21 @@ function M.lines(e, p)
     end
     if not asked[path] then
         asked[path] = true
-        local ok, media = pcall(require, "lvim-picker.media")
-        if ok then
-            media.plugin(path, function(ins)
-                local lines = { " " .. e.name }
-                if ins then
-                    local d = media.from_plugin(ins)
-                    lines = d.lines
-                    if d.picture then
-                        -- the facts, then blank rows the picture is drawn over
-                        pictures[path] = { picture = d.picture, facts = vim.list_slice(lines, 1), desc = d }
-                        lines = vim.list_extend(vim.list_slice(lines, 1), vim.fn["repeat"]({ "" }, PIC_ROWS))
-                    end
+        local media = require("lvim-picker.media")
+        media.plugin(path, function(ins)
+            local lines = { " " .. e.name }
+            if ins then
+                local d = media.from_plugin(ins)
+                lines = d.lines
+                if d.picture then
+                    -- the facts, then blank rows the picture is drawn over
+                    pictures[path] = { picture = d.picture, facts = vim.list_slice(lines, 1), desc = d }
+                    lines = vim.list_extend(vim.list_slice(lines, 1), vim.fn["repeat"]({ "" }, PIC_ROWS))
                 end
-                cache[path] = #lines > 0 and lines or { " " .. e.name }
-                require("lvim-commander.core").refresh()
-            end)
-        else
-            cache[path] = { " " .. e.name, " (binary)" }
-        end
+            end
+            cache[path] = #lines > 0 and lines or { " " .. e.name }
+            require("lvim-commander.core").refresh()
+        end)
     end
     return { " …" }, {}
 end

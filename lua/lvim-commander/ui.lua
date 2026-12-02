@@ -277,8 +277,7 @@ local function render_panel(idx, width, height, pseudo)
         return {}, {}
     end
     local icons = require("lvim-commander.icons")
-    local okc, pcfg = pcall(require, "lvim-picker.config")
-    local marker = (okc and pcfg.marker) or "󰅂"
+    local marker = require("lvim-picker.config").marker
     local lines, hls = {}, {}
     local all = require("lvim-commander.core").rows(p)
     local fr = 1 -- the filter row (in the quick view of a directory it is the blue bar with the hint to scroll)
@@ -600,9 +599,8 @@ local function sync_picture(pan)
         if pcall(function()
             old.pl:render_placeholder()
         end) then
-            pcall(function()
-                require("lvim-picker.media").paint(pan.buf, want.desc)
-            end)
+            local media = require("lvim-picker.media")
+            pcall(media.paint, pan.buf, want.desc)
             return
         end
     end
@@ -625,9 +623,8 @@ local function sync_picture(pan)
     })
     if pl then
         s.placement = { pl = pl, pic = want.picture, win = pan.win, buf = pan.buf, h = h, w = w }
-        pcall(function()
-            require("lvim-picker.media").paint(pan.buf, want.desc)
-        end)
+        local media = require("lvim-picker.media")
+        pcall(media.paint, pan.buf, want.desc)
     end
 end
 
@@ -991,9 +988,8 @@ local function provider(idx)
                     vim.wo[pan.win].showbreak = ""
                 end)
                 -- the quick view of a text file is highlighted by its filetype (without attaching a language server)
-                pcall(function()
-                    require("lvim-ui.preview").set_syntax(pan.buf, previewing and s.qv_ft or nil)
-                end)
+                local ui_preview = require("lvim-ui.preview")
+                pcall(ui_preview.set_syntax, pan.buf, previewing and s.qv_ft or nil)
             end
             require("lvim-commander.commands").bind(map, idx)
         end,

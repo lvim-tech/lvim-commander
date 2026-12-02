@@ -39,7 +39,8 @@ remote, devices, preview, open) are fetched from GitHub and built by `scripts/in
 The programs go to `~/.local/bin` (`PREFIX=…` changes it), the plugins' `plugin.toml` to `~/.config/lvim-plugins/`; the plugin finds them there
 even when that folder is not on Neovim's PATH. `:checkhealth lvim-commander` says what is there.
 
-Optional: `lvim-image` (pictures), `lvim-picker` (the preview client, `ff` / `fg`, the mark glyph and icon provider), `lvim-space` (tabs per project).
+Required: `lvim-ui`, `lvim-utils`, `lvim-picker` (lvim-fuzzy-picker: the preview client, `ff` / `fg`, the lists, the mark glyph and icon provider).
+Optional: `lvim-image` (pictures), `lvim-space` (tabs per project).
 
 ```lua
 require("lvim-commander").setup({            -- optional: the defaults work

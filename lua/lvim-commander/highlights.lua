@@ -12,10 +12,7 @@ function M.setup()
         return
     end
     done = true
-    local ok, hl = pcall(require, "lvim-utils.highlight")
-    if not ok then
-        return
-    end
+    local hl = require("lvim-utils.highlight")
     hl.bind(function(c)
         local function fg(k, fallback)
             return { fg = c[k] or c[fallback] or c.fg }
