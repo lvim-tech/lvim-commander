@@ -104,7 +104,7 @@ local function focus_other(idx)
     local s = S()
     s.active = core.other(idx)
     core.hooks.retitle()
-    if s.zoom then
+    if s.zoom or s.above then
         return ui().rebuild()
     end
     if s.st and s.st.focus_block then
@@ -311,10 +311,10 @@ M.list = {
     { id = "pagedown", keys = { "<PageDown>" }, title = "page down", run = function(i) move(i, math.max(1, math.floor(vim.o.lines / 3))) end },
     { id = "pageup", keys = { "<PageUp>", "<C-b>" }, title = "page up", run = function(i) move(i, -math.max(1, math.floor(vim.o.lines / 3))) end },
     { id = "halfdown", keys = { "<C-d>" }, title = "half a page down (the quick view when it is open)", run = function(i)
-        if S().quick then S().qv_off = (S().qv_off or 0) + 8; core.refresh() else move(i, math.max(1, math.floor(vim.o.lines / 6))) end
+        if S().quick or S().above then S().qv_off = (S().qv_off or 0) + 8; core.refresh() else move(i, math.max(1, math.floor(vim.o.lines / 6))) end
     end },
     { id = "halfup", keys = { "<C-u>" }, title = "half a page up (the quick view when it is open)", run = function(i)
-        if S().quick then S().qv_off = math.max(0, (S().qv_off or 0) - 8); core.refresh() else move(i, -math.max(1, math.floor(vim.o.lines / 6))) end
+        if S().quick or S().above then S().qv_off = math.max(0, (S().qv_off or 0) - 8); core.refresh() else move(i, -math.max(1, math.floor(vim.o.lines / 6))) end
     end },
     { id = "enter", keys = { "<CR>", "l", "<Right>" }, title = "enter a directory / open a file", run = function(i) enter(i) end },
     { id = "parent", keys = { "<BS>", "h", "-", "<Left>" }, title = "up one directory", run = parent },
@@ -386,6 +386,12 @@ M.list = {
         local s = S()
         s.quick, s.qv_off = not s.quick, 0
         core.refresh()
+    end },
+    { id = "preview_pos", keys = { "<C-w>", "vp" }, title = "the preview above the panel / the two panels", run = function()
+        local s = S()
+        s.above, s.qv_off = not s.above, 0
+        ui().rebuild()
+        ui().save_tabs()
     end },
     { id = "qv_down", keys = { "J", "<C-e>" }, title = "scroll the quick view down", run = function() S().qv_off = (S().qv_off or 0) + 3; core.refresh() end },
     { id = "qv_up", keys = { "K", "<C-y>" }, title = "scroll the quick view up", run = function() S().qv_off = math.max(0, (S().qv_off or 0) - 3); core.refresh() end },
@@ -833,7 +839,7 @@ local SHORT = {
     copy = "copy", move = "move", reload = "refresh", rename = "rename", new = "new", edit = "edit", trash = "trash", delete = "erase",
     menu = "menu", jobs = "tasks", settings = "settings", cd_choice = "cd to the choice", notifications = "notifications",
     bm_add = "add", bm_delete = "delete", bm_list = "list", bm_rename = "rename",
-    quick = "quick view", viewer = "view file", info = "file info", zoom = "zoom", compare = "compare", sync = "sync browsing", columns = "columns", hidden = "hidden", sort = "sort",
+    quick = "quick view", preview_pos = "preview above", viewer = "view file", info = "file info", zoom = "zoom", compare = "compare", sync = "sync browsing", columns = "columns", hidden = "hidden", sort = "sort",
     reverse = "reverse", diff_files = "diff files", swap = "swap panels", long = "long view", hints = "hide bar",
     remote_connect = "connections", remote_list = "list", remote_add = "new", remote_edit = "change", remote_delete = "delete",
     git_stage = "add", git_unstage = "unstage", git_discard = "discard", git_remove = "remove", git_ignore = "ignore", git_stage_all = "add all",
@@ -854,7 +860,7 @@ local ORDER = {
     o = { "copy", "move", "reload", "tab_rename", "rename", "other_here", "new", "edit", "trash", "delete", "menu", "jobs", "cd_choice", "notifications", "settings" },
     b = { "bm_add", "bm_delete", "bm_list", "bm_rename" },
     r = { "remote_connect", "remote_list", "remote_add", "remote_edit", "remote_delete" },
-    v = { "quick", "info", "zoom", "viewer", "compare", "sync", "columns", "long", "hidden", "sort", "reverse", "swap", "reload", "hints", "diff_files" },
+    v = { "quick", "preview_pos", "info", "zoom", "viewer", "compare", "sync", "columns", "long", "hidden", "sort", "reverse", "swap", "reload", "hints", "diff_files" },
 }
 --- The first-level buttons of the git group, in lvc's order (the sub-groups, then the one command of a group of its own).
 local XORDER = { "R", "a", "c", "d", "b", "p", "s", "t", "S", "m" }

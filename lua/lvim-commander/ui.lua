@@ -805,7 +805,7 @@ function M.save_tabs()
         return
     end
     s.tabs[s.tab] = { panels = s.panels, active = s.active, name = s.tabs[s.tab] and s.tabs[s.tab].name, split = s.split }
-    local out = { tab = s.tab, tabs = {}, cols = core.config.cols }
+    local out = { tab = s.tab, tabs = {}, cols = core.config.cols, above = s.above or nil }
     for _, t in ipairs(s.tabs) do
         local l, r = t.panels[1], t.panels[2]
         out.tabs[#out.tabs + 1] = {
@@ -906,6 +906,50 @@ function M.move_tab(d)
     s.tab = j
     M.retitle()
     M.save_tabs()
+end
+
+-- ── the preview above ──
+
+--- The rows the preview above may take: what the user made it (lvim-ui), else half of the screen.
+---@param frame table?
+---@return integer
+local function above_height(frame)
+    return (frame and frame.peek_cap) or math.floor(vim.o.lines * 0.5)
+end
+
+--- The provider of the preview above the active panel: the quick view of the entry under the cursor, drawn into
+--- the window lvim-ui floats over the list (as the picker's preview).
+---@return table
+local function above_provider()
+    return {
+        cursorline = false,
+        hide_cursor = true,
+        size = function()
+            return math.max(30, math.floor(vim.o.columns * 0.8)), above_height()
+        end,
+        ---@param ctx table  { win, buf, frame? }
+        update = function(ctx)
+            local s = S()
+            if not (s and ctx.win and api.nvim_win_is_valid(ctx.win)) then
+                return
+            end
+            local width = api.nvim_win_get_width(ctx.win)
+            local ok, lines, hls = xpcall(render_quick, debug.traceback, width, above_height(ctx.frame))
+            if not ok then
+                vim.schedule(function()
+                    vim.notify("lvim-commander: " .. tostring(lines), vim.log.levels.ERROR)
+                end)
+                return
+            end
+            local pan = { win = ctx.win, buf = ctx.buf }
+            require("lvim-ui.surface").paint(pan, lines, hls)
+            sync_picture(pan)
+            set_winbar(s.active, pan, true)
+            vim.wo[ctx.win].wrap = not s.qv_pseudo and not s.placement and core.config.preview_wrap ~= false
+            vim.wo[ctx.win].showbreak = ""
+            require("lvim-ui.preview").set_syntax(ctx.buf, s.qv_ft)
+        end,
+    }
 end
 
 -- ── the surface ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -1059,8 +1103,13 @@ function M.build(layout)
     local surface = require("lvim-ui.surface")
     local pbord = surface.CONTENT_BORDER
     local blocks
-    if s.zoom then
+    -- one panel: the zoom, and the preview above (the active panel under it)
+    local single = s.zoom or s.above
+    if single then
         blocks = { { id = s.active == 2 and "right" or "left", provider = provider(s.active), border = pbord } }
+        if s.above then
+            blocks[2] = { id = "preview", provider = above_provider(), border = pbord }
+        end
     else
         blocks = {
             { id = "left", provider = provider(1), border = pbord, size = { width = { fixed = math.min(0.85, math.max(0.15, s.split or 0.5)) } } },
@@ -1077,7 +1126,11 @@ function M.build(layout)
         border = surface.FRAME_BORDER,
         scrollbar = core.config.scrollbar,
         -- the line between the panels: dragged with the mouse, moved with <S-Left> / <S-Right> (as in lvc), kept per tab
-        divider = (not s.zoom) and {
+        preview_side = s.above and "dynamic" or nil,
+        split_key = "lvim-commander",
+        -- where the preview is belongs to the commander (`preview_pos`), not to the chassis' rotation / hiding
+        keys = { preview_next = false, preview_prev = false, toggle_preview = false },
+        divider = (not single) and {
             first = "left",
             second = "right",
             weight = s.split,
@@ -1155,7 +1208,7 @@ function M.open(opts)
     local key, root = project_key()
     local saved = (not opts.left) and read_tabs(key) or nil
     local s = {
-        panels = nil, active = 1, quick = false, qv_off = 0, zoom = false,
+        panels = nil, active = 1, quick = false, qv_off = 0, zoom = false, above = false,
         opener = api.nvim_get_current_win(), tabs = {}, tab = 1, key = key, jobs = {}, undo = {}, redo = {},
     }
     core.S = s
@@ -1170,6 +1223,7 @@ function M.open(opts)
             s.tabs[#s.tabs + 1] = { panels = { l, r }, active = t.active or 1, name = t.name, quick = t.quick, split = tonumber(t.split) }
         end
         s.tab = math.max(1, math.min(#s.tabs, saved.tab or 1))
+        s.above = saved.above == true
     else
         local start = opts.left or root or cwd
         s.tabs[1] = { panels = { core.new_panel(start), core.new_panel(opts.right or start) }, active = 1 }
@@ -1187,6 +1241,11 @@ function M.open(opts)
             if pan.refresh then
                 pcall(pan.refresh)
             end
+        end
+        -- the preview above is not one of the docked panels
+        local pv = cur.above and cur.st.preview_panel
+        if pv and pv.refresh then
+            pcall(pv.refresh)
         end
     end
     core.hooks.retitle = M.retitle

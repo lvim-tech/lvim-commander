@@ -109,6 +109,7 @@ top bar are buttons. `?` lists everything, `oo` is a menu of every command.
 |---|---|
 | `<S-Left>` `<S-Right>` `<C-Left>` `<C-Right>` | move the line between the panels (3 % a step; drag it with the mouse); each tab keeps its own |
 | `vv` `<F2>` | the quick view on / off |
+| `<C-w>` `vp` | the preview above the panel (the active panel under it, as in the picker) / the two panels; remembered |
 | `J` `<C-e>` | scroll the quick view down |
 | `K` `<C-y>` | scroll the quick view up |
 | `.` `vh` | hidden files |
