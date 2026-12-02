@@ -31,6 +31,7 @@ local M = {}
 ---@field quick boolean
 ---@field qv_off integer        the quick view's scroll
 ---@field zoom boolean          the active panel has the whole width
+---@field above boolean         the preview is above the active panel (as in the picker)
 ---@field tabs { panels: LvimCommanderPanel[], active: integer, name: string? }[]
 ---@field tab integer
 ---@field key string?
