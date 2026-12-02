@@ -9,6 +9,18 @@ function M.check()
     else
         h.error("Neovim 0.12 or newer is needed")
     end
+    local missing = false
+    for _, mod in ipairs({ "lvim-utils.pluginhost", "lvim-utils.icons", "lvim-ui.surface", "lvim-picker" }) do
+        if pcall(require, mod) then
+            h.ok(mod .. " present")
+        else
+            missing = true
+            h.error(mod .. " is not installed — lvim-commander requires it")
+        end
+    end
+    if missing then
+        return
+    end
     local which = require("lvim-utils.pluginhost").which
     local host = which("lvim-commander-host")
     if host then
@@ -16,22 +28,15 @@ function M.check()
     else
         h.error("lvim-commander-host is not installed — run :LvimCommanderInstall (needs git and cargo)")
     end
-    for _, mod in ipairs({ "lvim-ui.surface", "lvim-utils.icons" }) do
-        if pcall(require, mod) then
-            h.ok(mod .. " present")
-        else
-            h.error(mod .. " is not installed")
-        end
-    end
     if pcall(require, "lvim-image") then
         h.ok("lvim-image present — pictures in the quick view")
     else
         h.info("lvim-image is not installed — the quick view shows the facts without the picture (optional)")
     end
-    if pcall(require, "lvim-picker") then
-        h.ok("lvim-picker present — the preview plugins' client, `ff` / `fg`, the mark glyph and the icon provider")
+    if pcall(require, "lvim-space.api.state") then
+        h.ok("lvim-space present — tabs are remembered per project")
     else
-        h.warn("lvim-picker is not installed — no preview of pictures / archives / tables, no `ff` / `fg`")
+        h.info("lvim-space is not installed — one shared set of tabs, none per project (optional)")
     end
     if which("lvim-plugin") then
         h.ok("lvim-plugin found — the plugin host (git marks, devices, remotes)")

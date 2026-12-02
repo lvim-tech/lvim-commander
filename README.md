@@ -28,7 +28,9 @@ this plugin only draws, with `lvim-ui`, and shows pictures with `lvim-image`.
 
 ## Install
 
-Needs Neovim 0.12 and the Lua plugins `lvim-ui` and `lvim-utils`. Nothing else has to be installed first — **not the terminal programs (lvc, lfz),
+Needs Neovim 0.12 and the Lua plugins `lvim-ui`, `lvim-utils` and `lvim-picker` (repository `lvim-tech/lvim-fuzzy-picker`, which itself
+needs `lvim-tech/lvim-fuzzy-nvim`). lvim-pack installs them by itself (from `lua/lvim-commander/pack.lua`); with any other manager list them.
+No other program or checkout has to be installed first — **not the terminal programs (lvc, lfz),
 not the other lvim checkouts**: the helpers the commander runs through (`lvim-commander-host`, the plugin host `lvim-plugin` and its plugins git,
 remote, devices, preview, open) are fetched from GitHub and built by `scripts/install.sh` (git and cargo are needed: https://rustup.rs).
 
