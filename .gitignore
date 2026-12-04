@@ -1,2 +1,5 @@
 nvim.log
 luac.out
+
+# Help tags, written by the editor
+/doc/tags
