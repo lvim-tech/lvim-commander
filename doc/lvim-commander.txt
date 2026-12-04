@@ -22,7 +22,7 @@ Requires Neovim >= 0.12, lvim-ui, lvim-utils and lvim-picker
 (lvim-fuzzy-picker). Optional: lvim-image (pictures), lvim-space (tabs per
 project).
 
-  :LvimCommander [toggle] [float|area|bottom] [left] [right]
+  :LvimCommander [toggle] `[float|area|bottom]` [left] [right]
 
 ==============================================================================
 2. SETUP                                                  *lvim-commander-setup*
