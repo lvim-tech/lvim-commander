@@ -966,7 +966,7 @@ local function provider(idx)
         end,
         render = function(width, height)
             local s = S()
-            local previewing = s and s.quick and idx ~= s.active and not s.zoom
+            local previewing = s and s.quick and idx ~= s.active and not s.zoom and not s.above
             local ok, a, b = xpcall(function()
                 if previewing then
                     return render_quick(width, height)
@@ -988,7 +988,7 @@ local function provider(idx)
                 return nil
             end
             local h = api.nvim_win_get_height(pan.win)
-            local previewing = s.quick and idx ~= s.active and not s.zoom
+            local previewing = s.quick and idx ~= s.active and not s.zoom and not s.above
             if previewing then
                 if s.qv_pseudo then
                     return { off = s.qv_off or 0, total = #core.rows(s.qv_pseudo), rows = math.max(1, h - 3), top = 2, bottom = 1 }
@@ -1006,6 +1006,11 @@ local function provider(idx)
         end,
         on_focus = function()
             if S() then
+                -- back from a group's bar: the main one returns
+                if S().group_bar and S().st then
+                    S().group_bar = nil
+                    pcall(S().st.set_footer, { bars = { { items = M.footer_items(), align = "left" } } })
+                end
                 S().active = idx
                 M.retitle()
                 core.refresh()
@@ -1019,7 +1024,7 @@ local function provider(idx)
                     return
                 end
                 pcall(api.nvim_win_set_cursor, pan.win, { math.max(1, math.min(api.nvim_buf_line_count(pan.buf), p.sel - (p.top or 1) + 2)), 0 })
-                local previewing = s.quick and idx ~= s.active and not s.zoom
+                local previewing = s.quick and idx ~= s.active and not s.zoom and not s.above
                 if previewing then
                     sync_picture(pan)
                 elseif s.placement and s.placement.buf == pan.buf then
@@ -1103,8 +1108,9 @@ function M.build(layout)
     local surface = require("lvim-ui.surface")
     local pbord = surface.CONTENT_BORDER
     local blocks
-    -- one panel: the zoom, and the preview above (the active panel under it)
-    local single = s.zoom or s.above
+    -- one panel: the zoom, and the preview above the active panel (`above == true`); `above == "both"` keeps the
+    -- two panels under the preview
+    local single = s.zoom or s.above == true
     if single then
         blocks = { { id = s.active == 2 and "right" or "left", provider = provider(s.active), border = pbord } }
         if s.above then
@@ -1115,6 +1121,9 @@ function M.build(layout)
             { id = "left", provider = provider(1), border = pbord, size = { width = { fixed = math.min(0.85, math.max(0.15, s.split or 0.5)) } } },
             { id = "right", provider = provider(2), border = pbord },
         }
+        if s.above then
+            blocks[3] = { id = "preview", provider = above_provider(), border = pbord }
+        end
     end
     s.layout = layout or s.layout
     core.trail_start()
@@ -1145,7 +1154,7 @@ function M.build(layout)
         -- the surface would close on q / <Esc> by itself; the commander binds `q` (close) and `<Esc>` (back out, never close) as commands
         close_keys = {},
         content = { blocks = blocks },
-        footer = { bars = { { items = footer_items() } } },
+        footer = { bars = { { items = footer_items(), align = "left" } } },
         on_close = function()
             if S() and S().st == s.st then
                 -- who closed it: kept for the one case that is not the person's own (a menu over it, a plugin) — see `:LvimCommanderWhy`
@@ -1223,7 +1232,7 @@ function M.open(opts)
             s.tabs[#s.tabs + 1] = { panels = { l, r }, active = t.active or 1, name = t.name, quick = t.quick, split = tonumber(t.split) }
         end
         s.tab = math.max(1, math.min(#s.tabs, saved.tab or 1))
-        s.above = saved.above == true
+        s.above = saved.above == "both" and "both" or saved.above == true
     else
         local start = opts.left or root or cwd
         s.tabs[1] = { panels = { core.new_panel(start), core.new_panel(opts.right or start) }, active = 1 }
@@ -1293,6 +1302,22 @@ function M.close()
     core.S = nil
     if st and st.close then
         pcall(st.close)
+    end
+end
+
+--- Open `path` in the window the commander was opened from and stay in the commander.
+---@param path string
+function M.open_file_keep(path)
+    local opener = S() and S().opener
+    if not (opener and api.nvim_win_is_valid(opener)) then
+        vim.notify("lvim-commander: the window the commander was opened from is gone", vim.log.levels.WARN)
+        return
+    end
+    local ok, err = pcall(api.nvim_win_call, opener, function()
+        vim.cmd("edit " .. vim.fn.fnameescape(path))
+    end)
+    if not ok then
+        vim.notify("lvim-commander: " .. tostring(err), vim.log.levels.WARN)
     end
 end
 

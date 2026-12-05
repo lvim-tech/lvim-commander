@@ -64,7 +64,7 @@ require("lvim-commander").setup({            -- optional: the defaults work
 
 The first letter of a group (`o` operations, `a` actions, `t` tabs, `m` marks, `y` yank, `p` paste, `g` go, `v` view, `b` bookmarks, `f` find, `x`
 git, `r` remote) then the command's letter: `tn` is the next tab; after the first letter the bar at the bottom shows that group's keys, `Esc`
-leaves; the git group `x` has two levels, as in lvc: `x` then a sub-group (`a` files, `c` commit, `d` inspect, `b` branch, `p` sync, `s` stash), then the command (`xaa` stages). The mouse works: a click selects a row (and makes its panel the active one), a double click enters, the wheel moves, the tabs on the
+leaves, `<C-j>` goes down onto that bar (`h`/`l` move along it, `<CR>` chooses, `<C-k>` returns to the panel); the git group `x` has two levels, as in lvc: `x` then a sub-group (`a` files, `c` commit, `d` inspect, `b` branch, `p` sync, `s` stash), then the command (`xaa` stages). The mouse works: a click selects a row (and makes its panel the active one), a double click enters, the wheel moves, the tabs on the
 top bar are buttons. `?` lists everything, `oo` is a menu of every command.
 
 ### Moving and opening
@@ -85,6 +85,7 @@ top bar are buttons. `?` lists everything, `oo` is a menu of every command.
 | `<C-x>` | open in a split |
 | `<C-v>` | open in a vertical split |
 | `<C-t>` | open in a tab |
+| `O` | open the file and stay in the commander |
 | `oe` | edit |
 | `<C-q>` | the marked files to the quickfix list |
 
@@ -109,7 +110,7 @@ top bar are buttons. `?` lists everything, `oo` is a menu of every command.
 |---|---|
 | `<S-Left>` `<S-Right>` `<C-Left>` `<C-Right>` | move the line between the panels (3 % a step; drag it with the mouse); each tab keeps its own |
 | `vv` `<F2>` | the quick view on / off |
-| `<C-w>` `vp` | the preview above the panel (the active panel under it, as in the picker) / the two panels; remembered |
+| `<C-w>` `vp` | turns through three: the two panels → the preview above the active panel (as in the picker) → the preview above both panels; remembered |
 | `J` `<C-e>` | scroll the quick view down |
 | `K` `<C-y>` | scroll the quick view up |
 | `.` `vh` | hidden files |

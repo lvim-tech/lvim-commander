@@ -47,6 +47,8 @@ Modes: wait, tty, silent, control. `run = function(ctx) end` is allowed too.
 
 The first letter of a group (o a t m y p g v b f x r) then the command's
 letter; the bar at the bottom shows the group's keys after the first letter.
+<C-j> goes down onto that bar: h / l move along it, <CR> chooses, <C-k>
+returns to the panel.
 The mouse works (click, double click, wheel). `?` lists everything, `oo` is a
 menu of every command.
 
@@ -65,6 +67,7 @@ Moving and opening
   <C-x>                  open in a split
   <C-v>                  open in a vertical split
   <C-t>                  open in a tab
+  O                      open the file and stay in the commander
   oe                     edit
   <C-q>                  the marked files to the quickfix list
 
@@ -84,8 +87,9 @@ The view
   <S-Left> <S-Right>     move the line between the panels (3 % a step; drag it
   <C-Left> <C-Right>     with the mouse); each tab keeps its own
   vv <F2>                the quick view on / off
-  <C-w> vp               the preview above the panel, as in the picker / the
-                         two panels; remembered
+  <C-w> vp               turns through three: the two panels, the preview
+                         above the active panel (as in the picker), the
+                         preview above both panels; remembered
   J <C-e>                scroll the quick view down
   K <C-y>                scroll the quick view up
   . vh                   hidden files
