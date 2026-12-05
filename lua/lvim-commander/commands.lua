@@ -72,6 +72,17 @@ local function enter(idx, how)
     end
 end
 
+--- Open the file under the cursor and stay in the commander. A directory, a trashed or a remote entry has
+--- nothing to open this way.
+---@param idx integer
+local function open_keep(idx)
+    local p = P(idx)
+    local e = core.current(idx)
+    if e and not (e.dir or p.trash or p.remote) then
+        ui().open_file_keep(core.path_of(p, e))
+    end
+end
+
 ---@param idx integer
 local function parent(idx)
     local p = P(idx)
@@ -104,7 +115,7 @@ local function focus_other(idx)
     local s = S()
     s.active = core.other(idx)
     core.hooks.retitle()
-    if s.zoom or s.above then
+    if s.zoom or s.above == true then
         return ui().rebuild()
     end
     if s.st and s.st.focus_block then
@@ -322,6 +333,7 @@ M.list = {
     { id = "open_split", keys = { "<C-x>" }, title = "open in a split", run = function(i) enter(i, "split") end },
     { id = "open_vsplit", keys = { "<C-v>" }, title = "open in a vertical split", run = function(i) enter(i, "vsplit") end },
     { id = "open_tab", keys = { "<C-t>" }, title = "open in a tab", run = function(i) enter(i, "tabedit") end },
+    { id = "open_keep", keys = { "O" }, title = "open the file and stay in the commander", run = open_keep },
     { id = "edit", keys = { "oe" }, title = "edit", run = function(i) enter(i) end },
     { id = "quickfix", keys = { "<C-q>" }, title = "the marked files to the quickfix list", run = function(i)
         local list = {}
@@ -387,9 +399,17 @@ M.list = {
         s.quick, s.qv_off = not s.quick, 0
         core.refresh()
     end },
-    { id = "preview_pos", keys = { "<C-w>", "vp" }, title = "the preview above the panel / the two panels", run = function()
+    { id = "preview_pos", keys = { "<C-w>", "vp" }, title = "the preview above one panel / above both / the two panels", run = function()
         local s = S()
-        s.above, s.qv_off = not s.above, 0
+        -- two panels → the preview above the active one → above both → two panels
+        if not s.above then
+            s.above = true
+        elseif s.above == true then
+            s.above = "both"
+        else
+            s.above = false
+        end
+        s.qv_off = 0
         ui().rebuild()
         ui().save_tabs()
     end },
@@ -868,12 +888,50 @@ local XORDER = { "R", "a", "c", "d", "b", "p", "s", "t", "S", "m" }
 --- The names of the sub-groups of a group (the keys after the group's letter that open a second level), as lvc's bar shows them.
 local SUB = { xa = "files", xc = "commit", xd = "inspect", xb = "branch", xp = "sync", xs = "stash", xt = "tags", xS = "modules" }
 
+--- Put the cursor on the footer bar. False when there is none to go to.
+---@param st table?
+---@return boolean
+local function focus_footer(st)
+    for i, sec in ipairs(st and st.sectors or {}) do
+        if sec.kind == "bar" and sec.where == "footer" then
+            st.focus_sector(i)
+            return true
+        end
+    end
+    return false
+end
+
+--- What choosing the group button for `seq` does: back to the panel (which restores the main bar), then the command
+--- those keys name, or the next level of the group.
+---@param seq string
+---@param hits { c: table, k: string }[]
+---@return fun()
+local function chord_choice(seq, hits)
+    return function()
+        vim.schedule(function()
+            local s = S()
+            if not (s and s.st) then
+                return
+            end
+            local idx = s.active
+            s.st.focus_block(idx == 2 and "right" or "left")
+            for _, hit in ipairs(hits) do
+                if hit.k == seq then
+                    return hit.c.run(idx)
+                end
+            end
+            M.read_chord(idx, seq)
+        end)
+    end
+end
+
 --- Read a chord of a group key by key: after each key the footer shows what can follow (a command, or a sub-group of them), Esc leaves. The
 --- command whose keys are exactly what was typed runs on panel `idx`; a key that continues nothing ends it.
 ---@param idx integer
 ---@param letter string
 function M.read_chord(idx, letter)
     local st = S().st
+    S().group_bar = nil
     local seq = letter
     while true do
         -- what can follow `seq`: the next character of every key that starts with it, in the order of the commands
@@ -965,16 +1023,26 @@ function M.read_chord(idx, letter)
                 name = SUB[seq .. ch] or "…"
             end
             if name then
-                items[#items + 1] = { key = key, name = name }
+                local item = { key = key, name = name }
+                -- chosen on the bar (`<C-j>` down to it, then <CR> or a click): as typing its key
+                if key == ch then
+                    item.run = chord_choice(seq .. ch, nexts[ch])
+                end
+                items[#items + 1] = item
             end
         end
         if st and st.set_footer and #items > 0 and core.config.key_hints ~= false then
-            pcall(st.set_footer, { bars = { { items = items } } })
+            pcall(st.set_footer, { bars = { { items = items, align = "left" } } })
             vim.cmd("redraw") -- the screen is not drawn while a key is awaited
         end
         local ok, ch = pcall(vim.fn.getcharstr)
         if not ok or ch == "\27" or ch == "" then
             break
+        end
+        -- down onto the group's bar, to scroll along it and choose there; it stays until the panel is entered again
+        if ch == vim.keycode("<C-j>") and focus_footer(st) then
+            S().group_bar = true
+            return
         end
         if not nexts[ch] then
             break -- a key that continues nothing ends the chord (it is not typed into the panel: its buffer cannot be changed)
@@ -988,13 +1056,13 @@ function M.read_chord(idx, letter)
         end
         if run then
             if st and st.set_footer then
-                pcall(st.set_footer, { bars = { { items = require("lvim-commander.ui").footer_items() } } })
+                pcall(st.set_footer, { bars = { { items = require("lvim-commander.ui").footer_items(), align = "left" } } })
             end
             return run.run(idx)
         end
     end
     if st and st.set_footer then
-        pcall(st.set_footer, { bars = { { items = require("lvim-commander.ui").footer_items() } } })
+        pcall(st.set_footer, { bars = { { items = require("lvim-commander.ui").footer_items(), align = "left" } } })
     end
 end
 
