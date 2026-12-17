@@ -1009,7 +1009,7 @@ local function provider(idx)
                 -- back from a group's bar: the main one returns
                 if S().group_bar and S().st then
                     S().group_bar = nil
-                    pcall(S().st.set_footer, { bars = { { items = M.footer_items(), align = "left" } } })
+                    pcall(S().st.set_footer, { bars = { { items = M.footer_items() } } })
                 end
                 S().active = idx
                 M.retitle()
@@ -1154,7 +1154,7 @@ function M.build(layout)
         -- the surface would close on q / <Esc> by itself; the commander binds `q` (close) and `<Esc>` (back out, never close) as commands
         close_keys = {},
         content = { blocks = blocks },
-        footer = { bars = { { items = footer_items(), align = "left" } } },
+        footer = { bars = { { items = footer_items() } } },
         on_close = function()
             if S() and S().st == s.st then
                 -- who closed it: kept for the one case that is not the person's own (a menu over it, a plugin) — see `:LvimCommanderWhy`

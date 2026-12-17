@@ -1032,7 +1032,7 @@ function M.read_chord(idx, letter)
             end
         end
         if st and st.set_footer and #items > 0 and core.config.key_hints ~= false then
-            pcall(st.set_footer, { bars = { { items = items, align = "left" } } })
+            pcall(st.set_footer, { bars = { { items = items } } })
             vim.cmd("redraw") -- the screen is not drawn while a key is awaited
         end
         local ok, ch = pcall(vim.fn.getcharstr)
@@ -1056,13 +1056,13 @@ function M.read_chord(idx, letter)
         end
         if run then
             if st and st.set_footer then
-                pcall(st.set_footer, { bars = { { items = require("lvim-commander.ui").footer_items(), align = "left" } } })
+                pcall(st.set_footer, { bars = { { items = require("lvim-commander.ui").footer_items() } } })
             end
             return run.run(idx)
         end
     end
     if st and st.set_footer then
-        pcall(st.set_footer, { bars = { { items = require("lvim-commander.ui").footer_items(), align = "left" } } })
+        pcall(st.set_footer, { bars = { { items = require("lvim-commander.ui").footer_items() } } })
     end
 end
 
