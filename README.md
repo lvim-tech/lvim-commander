@@ -47,6 +47,7 @@ Optional: `lvim-image` (pictures), `lvim-space` (tabs per project).
 ```lua
 require("lvim-commander").setup({            -- optional: the defaults work
     hidden = false, sort = "name", open = "edit", cols = { "git", "type", "size", "date" },
+    hijack_dirs = false,                      -- true | "float" | "area" | "bottom": `nvim dir` / `:edit dir` open here
     scrollbar = true,                         -- a thumb right of each panel when there is more than shows (false, or { list = bool, preview = bool })
     bookmarks = { dotfiles = "~/.config" },
     keys = { copy = { "oc", "<F5>" } },       -- any command's keys, by its id (`?` lists them)
@@ -56,7 +57,9 @@ require("lvim-commander").setup({            -- optional: the defaults work
 })
 ```
 
-`:LvimCommander [toggle] [float|area|bottom] [left] [right]`. Placeholders of an action: `{}` the entry, `{+}` the marked, `{name}`, `{dir}`, `{other}`;
+`:LvimCommander [toggle] [float|area|bottom] [left] [right]`. With `hijack_dirs` a directory opened in Neovim is shown by the commander instead of netrw or the built-in listing: the
+saved tabs are kept, and the directory gets the tab that already shows it, else a new one. The plugin has to be set up at
+startup for this (not lazy on its commands). Placeholders of an action: `{}` the entry, `{+}` the marked, `{name}`, `{dir}`, `{other}`;
 `$LVC_FILE`, `$LVC_DIR`, `$LVC_OTHER_DIR`. Modes: `wait` / `tty` (in a terminal), `silent`, `control` (every line it prints is an instruction:
 `cd`, `other-cd`, `select`, `mark`, `reload`, `message`, `error`). An action may also be a function: `run = function(ctx) … end`.
 

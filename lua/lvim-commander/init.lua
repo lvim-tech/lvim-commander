@@ -12,7 +12,8 @@ local api = vim.api
 local M = {}
 
 --- Open the commander on `left` and `right` (default: the project's root, else the current directory; the tabs come back as left).
----@param opts? { left?: string, right?: string, layout?: string }
+--- `dir` shows a directory and keeps the saved tabs; `left` / `right` start afresh on those.
+---@param opts? { left?: string, right?: string, dir?: string, layout?: string }
 function M.open(opts)
     -- nothing has to be installed beforehand: the first time, the helpers are built (in the background), then the commander opens
     if not require("lvim-commander.host").available() then
@@ -146,6 +147,9 @@ function M.setup(opts)
         core.config.cols = vim.deepcopy(opts.cols)
     end
     M.setup_command()
+    if core.config.hijack_dirs then
+        require("lvim-commander.hijack").enable()
+    end
 end
 
 return M

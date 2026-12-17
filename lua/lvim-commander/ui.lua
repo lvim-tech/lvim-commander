@@ -1217,6 +1217,7 @@ function M.open(opts)
     end
     local cwd = vim.uv.cwd() or "/"
     local key, root = project_key()
+    -- `left` asks for a fresh pair of panels; `dir` keeps what was saved and adds to it
     local saved = (not opts.left) and read_tabs(key) or nil
     local s = {
         panels = nil, active = 1, quick = false, qv_off = 0, zoom = false, above = false,
@@ -1236,8 +1237,13 @@ function M.open(opts)
         s.tab = math.max(1, math.min(#s.tabs, saved.tab or 1))
         s.above = saved.above == "both" and "both" or saved.above == true
     else
-        local start = opts.left or root or cwd
+        local start = opts.left or opts.dir or root or cwd
         s.tabs[1] = { panels = { core.new_panel(start), core.new_panel(opts.right or start) }, active = 1 }
+    end
+    if opts.dir then
+        local hijack = require("lvim-commander.hijack")
+        local tab, side = hijack.place(s.tabs, core.new_panel(opts.dir).dir, core.new_panel)
+        s.tab, s.tabs[tab].active = tab, side
     end
     s.panels, s.active, s.quick = s.tabs[s.tab].panels, s.tabs[s.tab].active or 1, s.tabs[s.tab].quick == true
     s.split = s.tabs[s.tab].split

@@ -50,6 +50,9 @@ M.config = {
     hidden = false,
     sort = "name",
     open = "edit",
+    --- a directory opened in Neovim (`nvim dir`, `:edit dir`) opens here instead of netrw / the built-in listing:
+    --- `false`, `true`, or the layout to open in ("float" | "area" | "bottom"); read by `setup()`
+    hijack_dirs = false,
     --- the columns beside the names, in order: git | type | size | date | perms | owner | group
     cols = { "git", "type", "size", "date" },
     --- the columns by importance, the most important first: when a panel is too narrow the last ones disappear first (the ones not named
