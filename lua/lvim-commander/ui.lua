@@ -1105,6 +1105,8 @@ end
 ---@param layout? string
 function M.build(layout)
     local s = S()
+    -- the surface focuses its first panel as it opens, which would make it the active one
+    local want = s.active
     local surface = require("lvim-ui.surface")
     local pbord = surface.CONTENT_BORDER
     local blocks
@@ -1180,7 +1182,7 @@ function M.build(layout)
         core.load(i, (core.current(i) or {}).name)
     end
     if s.st and s.st.focus_block then
-        s.st.focus_block(s.active == 2 and "right" or "left")
+        s.st.focus_block(want == 2 and "right" or "left")
     end
 end
 
