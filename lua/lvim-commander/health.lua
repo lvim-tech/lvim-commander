@@ -4,10 +4,10 @@ local M = {}
 function M.check()
     local h = vim.health
     h.start("lvim-commander")
-    if vim.fn.has("nvim-0.12") == 1 then
+    if vim.fn.has("nvim-0.13") == 1 then
         h.ok("Neovim " .. tostring(vim.version()))
     else
-        h.error("Neovim 0.12 or newer is needed")
+        h.error("Neovim 0.13 or newer is needed")
     end
     local missing = false
     for _, mod in ipairs({ "lvim-utils.pluginhost", "lvim-utils.icons", "lvim-ui.surface", "lvim-picker" }) do
