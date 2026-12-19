@@ -583,35 +583,7 @@ end
 ---@param width integer
 ---@return table
 local function wrap_facts(desc, width)
-    local lw = 0
-    for _, row in ipairs(desc.info or {}) do
-        lw = math.max(lw, vim.fn.strdisplaywidth(row[1]))
-    end
-    local vw = math.max(8, width - lw - 3)
-    local info = {}
-    for _, row in ipairs(desc.info or {}) do
-        local label, rest = row[1], tostring(row[2] or "")
-        while vim.fn.strdisplaywidth(rest) > vw do
-            -- the last break that fits: after a `  ·  `, else a space, else hard
-            local cut
-            local fit = vim.fn.strcharpart(rest, 0, vw)
-            local d = fit:match("^.*()  ·  ")
-            if d and d > 1 then
-                cut, rest = fit:sub(1, d - 1), rest:sub(d + #"  ·  ")
-            else
-                local sp = fit:match("^.*() ")
-                if sp and sp > 1 then
-                    cut, rest = fit:sub(1, sp - 1), rest:sub(sp + 1)
-                else
-                    cut, rest = fit, rest:sub(#fit + 1)
-                end
-            end
-            info[#info + 1] = { label, cut }
-            label = ""
-        end
-        info[#info + 1] = { label, rest }
-    end
-    return vim.tbl_extend("force", {}, desc, { info = info })
+    return require("lvim-picker.media").wrap(desc, width)
 end
 
 --- A picture's preview scrolls its window (the picture's cells move with the text): `qv_off` rows down, kept inside what is there,
@@ -696,10 +668,17 @@ local function sync_picture(pan)
         -- beside the facts when the picture is not squeezed there (a third of the width at least, and as big as it would be
         -- seen under the facts); else under them on the whole width, as tall as that makes it, and the preview scrolls
         local side_cols = w - widest(col_facts) - 2
-        if side_cols >= w / 3 and fill(side_cols, h) >= fill(w, h - #facts) then
+        if want.picture.icon then
+            -- the file's icon (nothing of it to show): under the facts, in the middle of what is left
+        elseif side_cols >= w / 3 and fill(side_cols, h) >= fill(w, h - #facts) then
             side, facts, desc = true, col_facts, col_desc
         else
             full_rows = math.max(4, math.ceil(w * cw * ph / (pw * chh)))
+        end
+        -- above the picture the facts have the whole width: a long value goes on in the rows under it, not off the edge
+        if not side and desc then
+            desc = wrap_facts(desc, w)
+            facts = media.lines(desc)
         end
     end
     if old and old.pic == want.picture and old.win == pan.win and old.buf == pan.buf and old.h == h and old.w == w then
@@ -723,10 +702,12 @@ local function sync_picture(pan)
     local pl = li.attach(pan.buf, pan.win, want.picture.path or want.picture, {
         header = (not side) and facts or nil,
         gutter = side and facts or nil,
-        center = false,
+        center = want.picture.icon == true,
         max_width = w,
         -- (the height of the whole: lvim-image takes the rows of the facts above off it itself)
-        max_height = side and h or (full_rows and full_rows + #facts) or math.max(4 + #facts, h),
+        -- an icon: three quarters of the rows under the facts, the rest round it (it never touches the edge)
+        max_height = want.picture.icon and (#facts + math.max(3, math.floor((h - #facts) * 0.75)))
+            or side and h or (full_rows and full_rows + #facts) or math.max(4 + #facts, h),
     })
     if pl then
         s.placement = { pl = pl, pic = want.picture, win = pan.win, buf = pan.buf, h = h, w = w, desc = desc }
@@ -1110,6 +1091,11 @@ local function provider(idx)
             end
             local h = api.nvim_win_get_height(pan.win)
             local previewing = s.quick and idx ~= s.active and not s.zoom and not s.above
+            -- the player over the preview: no bar of what is under it
+            local okp, lp = pcall(require, "lvim-player")
+            if previewing and okp and lp.current and not lp.current.closed and lp.current.anchor == pan.win then
+                return nil
+            end
             if previewing then
                 if s.qv_pseudo then
                     return { off = s.qv_off or 0, total = #core.rows(s.qv_pseudo), rows = math.max(1, h - 3), top = 2, bottom = 1 }

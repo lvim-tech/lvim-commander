@@ -343,6 +343,11 @@ local function play(idx, paused)
             pcall(st.set_footer, { bars = { { items = items } } })
         end
     end
+    local function frame()
+        -- the panel's scrollbar goes while the player covers it, and comes back after
+        pcall(core.refresh)
+    end
+    vim.schedule(frame)
     lp.open({
         win = win,
         path = path,
@@ -355,6 +360,7 @@ local function play(idx, paused)
         on_close = function()
             if S() then
                 bar(ui().footer_items())
+                vim.schedule(frame)
             end
         end,
     })
