@@ -112,8 +112,8 @@ top bar are buttons. `?` lists everything, `oo` is a menu of every command.
 | Keys | |
 |---|---|
 | `<S-Left>` `<S-Right>` `<C-Left>` `<C-Right>` | move the line between the panels (3 % a step; drag it with the mouse); each tab keeps its own |
-| `vv` `<F2>` | the quick view on / off |
-| `<C-w>` `vp` | turns through three: the two panels → the preview above the active panel (as in the picker) → the preview above both panels; remembered |
+| `vv` `<F2>` | the quick view on / off (where `<C-w>` put it, beside or above the panels; remembered) |
+| `<C-w>` | turns through three: the two panels → the preview above the active panel (as in the picker) → the preview above both panels; remembered |
 | `J` `<C-e>` | scroll the quick view down |
 | `K` `<C-y>` | scroll the quick view up |
 | `.` `vh` | hidden files |
@@ -123,7 +123,8 @@ top bar are buttons. `?` lists everything, `oo` is a menu of every command.
 | `vr` `or` | reload the panels |
 | `vz` | zoom: the active panel has the whole window |
 | `vi` | info about the entry |
-| `vf` | view the file |
+| `vp` | play the sound or the video ([lvim-player](https://github.com/lvim-tech/lvim-player), over the quick view; `q` / `Esc` close it) |
+| `vf` | view the file (a sound or a video: the player, paused) |
 | `vc` | the columns beside the names: tick, move |
 | `vl` | the long view: permissions, owner and group on / off |
 | `vH` | hide / show the keys of a group in the bar |

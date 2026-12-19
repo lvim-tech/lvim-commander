@@ -115,7 +115,7 @@ local function focus_other(idx)
     local s = S()
     s.active = core.other(idx)
     core.hooks.retitle()
-    if s.zoom or s.above == true then
+    if s.zoom or (s.above == true and s.quick) then
         return ui().rebuild()
     end
     if s.st and s.st.focus_block then
@@ -314,6 +314,31 @@ end
 ---@field run fun(idx: integer)
 
 ---@type LvimCommanderCommand[]
+--- `vp`: the sound or the video under the cursor played by lvim-player, over the quick view when it is open (else over the panel);
+--- the player has the keys until `q` / `Esc`. `paused`: on its first picture (`vf` on a sound or a video, as lvc's viewer).
+---@param idx integer
+---@param paused boolean
+local function play(idx, paused)
+    local e = core.current(idx)
+    if not e or e.dir then
+        return core.toast("choose a sound or a video", vim.log.levels.WARN)
+    end
+    if P(idx).remote then
+        return core.toast("a file on another computer is not played here", vim.log.levels.WARN)
+    end
+    local ok, lp = pcall(require, "lvim-player")
+    if not ok then
+        return core.toast("the player is not installed (lvim-tech/lvim-player)", vim.log.levels.WARN)
+    end
+    local path = core.path_of(P(idx), e)
+    if not lp.kind(path) then
+        return core.toast("not a sound or a video", vim.log.levels.WARN)
+    end
+    local s = S()
+    local win = s.quick and s.qv_win and vim.api.nvim_win_is_valid(s.qv_win) and s.qv_win or vim.api.nvim_get_current_win()
+    lp.open({ win = win, path = path, paused = paused })
+end
+
 M.list = {
     { id = "down", keys = { "j", "<Down>" }, title = "move down", run = function(i) move(i, 1) end },
     { id = "up", keys = { "k", "<Up>" }, title = "move up", run = function(i) move(i, -1) end },
@@ -322,10 +347,10 @@ M.list = {
     { id = "pagedown", keys = { "<PageDown>" }, title = "page down", run = function(i) move(i, math.max(1, math.floor(vim.o.lines / 3))) end },
     { id = "pageup", keys = { "<PageUp>", "<C-b>" }, title = "page up", run = function(i) move(i, -math.max(1, math.floor(vim.o.lines / 3))) end },
     { id = "halfdown", keys = { "<C-d>" }, title = "half a page down (the quick view when it is open)", run = function(i)
-        if S().quick or S().above then S().qv_off = (S().qv_off or 0) + 8; core.refresh() else move(i, math.max(1, math.floor(vim.o.lines / 6))) end
+        if S().quick then S().qv_off = (S().qv_off or 0) + 8; core.refresh() else move(i, math.max(1, math.floor(vim.o.lines / 6))) end
     end },
     { id = "halfup", keys = { "<C-u>" }, title = "half a page up (the quick view when it is open)", run = function(i)
-        if S().quick or S().above then S().qv_off = math.max(0, (S().qv_off or 0) - 8); core.refresh() else move(i, -math.max(1, math.floor(vim.o.lines / 6))) end
+        if S().quick then S().qv_off = math.max(0, (S().qv_off or 0) - 8); core.refresh() else move(i, -math.max(1, math.floor(vim.o.lines / 6))) end
     end },
     { id = "enter", keys = { "<CR>", "l", "<Right>" }, title = "enter a directory / open a file", run = function(i) enter(i) end },
     { id = "parent", keys = { "<BS>", "h", "-", "<Left>" }, title = "up one directory", run = parent },
@@ -397,9 +422,14 @@ M.list = {
     { id = "quick", keys = { "vv", "<F2>" }, title = "the quick view on / off", run = function()
         local s = S()
         s.quick, s.qv_off = not s.quick, 0
-        core.refresh()
+        ui().save_tabs()
+        -- above the panels the preview is a window of its own: it comes and goes with the layout
+        if s.above then
+            return ui().rebuild()
+        end
+        core.refresh() -- remembered, as the place of the preview (`<C-w>`)
     end },
-    { id = "preview_pos", keys = { "<C-w>", "vp" }, title = "the preview above one panel / above both / the two panels", run = function()
+    { id = "preview_pos", keys = { "<C-w>" }, title = "the preview above one panel / above both / the two panels", run = function()
         local s = S()
         -- two panels → the preview above the active one → above both → two panels
         if not s.above then
@@ -408,6 +438,10 @@ M.list = {
             s.above = "both"
         else
             s.above = false
+        end
+        -- the place is chosen to be seen: the quick view comes on with it
+        if s.above then
+            s.quick = true
         end
         s.qv_off = 0
         ui().rebuild()
@@ -452,10 +486,16 @@ M.list = {
         require("lvim-commander.settings").save()
         core.toast(core.config.key_hints and "hints on" or "hints off (v H)")
     end },
+    { id = "play", keys = { "vp" }, title = "play the sound or the video (lvim-player; its keys while it is open, q / Esc close it)", run = function(i)
+        play(i, false)
+    end },
     { id = "viewer", keys = { "vf" }, title = "view the file", run = function(i)
         local e = core.current(i)
         if not e or e.dir or P(i).remote then return end
         local path = core.path_of(P(i), e)
+        -- a sound or a video: the player, paused on the first picture (as lvc's viewer)
+        local okp, lp = pcall(require, "lvim-player")
+        if okp and lp.kind(path) then return play(i, true) end
         local ok, lines = pcall(vim.fn.readfile, path, "", 5000)
         if not ok then return core.toast("cannot read " .. path, vim.log.levels.WARN) end
         require("lvim-commander.dialog").text(e.name, table.concat(lines, "\n"), vim.filetype.match({ filename = path }))
@@ -859,7 +899,7 @@ local SHORT = {
     copy = "copy", move = "move", reload = "refresh", rename = "rename", new = "new", edit = "edit", trash = "trash", delete = "erase",
     menu = "menu", jobs = "tasks", settings = "settings", cd_choice = "cd to the choice", notifications = "notifications",
     bm_add = "add", bm_delete = "delete", bm_list = "list", bm_rename = "rename",
-    quick = "quick view", preview_pos = "preview above", viewer = "view file", info = "file info", zoom = "zoom", compare = "compare", sync = "sync browsing", columns = "columns", hidden = "hidden", sort = "sort",
+    quick = "quick view", play = "play", preview_pos = "preview above", viewer = "view file", info = "file info", zoom = "zoom", compare = "compare", sync = "sync browsing", columns = "columns", hidden = "hidden", sort = "sort",
     reverse = "reverse", diff_files = "diff files", swap = "swap panels", long = "long view", hints = "hide bar",
     remote_connect = "connections", remote_list = "list", remote_add = "new", remote_edit = "change", remote_delete = "delete",
     git_stage = "add", git_unstage = "unstage", git_discard = "discard", git_remove = "remove", git_ignore = "ignore", git_stage_all = "add all",
@@ -880,7 +920,7 @@ local ORDER = {
     o = { "copy", "move", "reload", "tab_rename", "rename", "other_here", "new", "edit", "trash", "delete", "menu", "jobs", "cd_choice", "notifications", "settings" },
     b = { "bm_add", "bm_delete", "bm_list", "bm_rename" },
     r = { "remote_connect", "remote_list", "remote_add", "remote_edit", "remote_delete" },
-    v = { "quick", "preview_pos", "info", "zoom", "viewer", "compare", "sync", "columns", "long", "hidden", "sort", "reverse", "swap", "reload", "hints", "diff_files" },
+    v = { "quick", "play", "preview_pos", "info", "zoom", "viewer", "compare", "sync", "columns", "long", "hidden", "sort", "reverse", "swap", "reload", "hints", "diff_files" },
 }
 --- The first-level buttons of the git group, in lvc's order (the sub-groups, then the one command of a group of its own).
 local XORDER = { "R", "a", "c", "d", "b", "p", "s", "t", "S", "m" }

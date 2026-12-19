@@ -87,8 +87,13 @@ Marks and the filter
 The view
   <S-Left> <S-Right>     move the line between the panels (3 % a step; drag it
   <C-Left> <C-Right>     with the mouse); each tab keeps its own
-  vv <F2>                the quick view on / off
-  <C-w> vp               turns through three: the two panels, the preview
+  vv <F2>                the quick view on / off (where <C-w> put it: beside or
+                         above the panels; remembered)
+  vp                     play the sound or the video (lvim-player, over the
+                         quick view): space play / pause, h l ∓5 s, H L ∓30 s,
+                         j k volume, 0 start, f the whole screen, x stop,
+                         q <Esc> close
+  <C-w>                  turns through three: the two panels, the preview
                          above the active panel (as in the picker), the
                          preview above both panels; remembered
   J <C-e>                scroll the quick view down
@@ -100,7 +105,8 @@ The view
   vr or                  reload the panels
   vz                     zoom: the active panel has the whole window
   vi                     info about the entry
-  vf                     view the file
+  vf                     view the file (a sound or a video: the player,
+                         paused on its first picture)
   vc                     the columns beside the names: tick, move
   vl                     the long view: permissions, owner and group on / off
   vH                     hide / show the keys of a group in the bar

@@ -524,7 +524,14 @@ local function render_quick(width, height)
         shown_cur = { name = vim.fn.fnamemodify(have, ":t"), size = cur.size, mtime = cur.mtime }
     end
     local lines, hls, ft = require("lvim-commander.preview").lines(shown_cur, shown_src)
+    -- the lines are the preview's cache: the bar and the indent below go on a copy, or every redraw would add another bar
+    lines, hls = vim.list_slice(lines), vim.deepcopy(hls or {})
     s.qv_ft = ft
+    -- a picture: its lines are the facts and the rows it is drawn over, whole; its window is scrolled instead (sync_picture,
+    -- which tells the scrollbar too)
+    if shown_cur and require("lvim-commander.preview").picture(shown_cur, shown_src) then
+        return lines, hls
+    end
     local total = #lines
     local visible = math.max(1, (height or 20) - 2) -- less the winbar row and the bar
     local off = math.max(0, math.min(s.qv_off or 0, math.max(0, total - visible)))
@@ -540,10 +547,6 @@ local function render_quick(width, height)
             end
         end
         hls = shifted
-    end
-    -- a picture has no lines to scroll
-    if shown_cur and require("lvim-commander.preview").picture(shown_cur, shown_src) then
-        return lines, hls
     end
     -- the blue bar over the text, as over a directory: which lines are shown (from – to / all), and at the right end how to scroll
     local last = math.min(total, off + visible)
@@ -574,6 +577,61 @@ end
 
 -- ── the picture of the quick view ────────────────────────────────────────────────────────────────────────────────────────────────
 
+--- The facts of a picture (lvim-picker.media's desc) with every value wrapped to `width` columns: a long one goes on in the rows
+--- under it (no label there), broken after a `·` where it can be, else at a space.
+---@param desc table
+---@param width integer
+---@return table
+local function wrap_facts(desc, width)
+    local lw = 0
+    for _, row in ipairs(desc.info or {}) do
+        lw = math.max(lw, vim.fn.strdisplaywidth(row[1]))
+    end
+    local vw = math.max(8, width - lw - 3)
+    local info = {}
+    for _, row in ipairs(desc.info or {}) do
+        local label, rest = row[1], tostring(row[2] or "")
+        while vim.fn.strdisplaywidth(rest) > vw do
+            -- the last break that fits: after a `  ·  `, else a space, else hard
+            local cut
+            local fit = vim.fn.strcharpart(rest, 0, vw)
+            local d = fit:match("^.*()  ·  ")
+            if d and d > 1 then
+                cut, rest = fit:sub(1, d - 1), rest:sub(d + #"  ·  ")
+            else
+                local sp = fit:match("^.*() ")
+                if sp and sp > 1 then
+                    cut, rest = fit:sub(1, sp - 1), rest:sub(sp + 1)
+                else
+                    cut, rest = fit, rest:sub(#fit + 1)
+                end
+            end
+            info[#info + 1] = { label, cut }
+            label = ""
+        end
+        info[#info + 1] = { label, rest }
+    end
+    return vim.tbl_extend("force", {}, desc, { info = info })
+end
+
+--- A picture's preview scrolls its window (the picture's cells move with the text): `qv_off` rows down, kept inside what is there,
+--- and the scrollbar told so.
+---@param pan table
+local function scroll_picture(pan)
+    local s = S()
+    if not (s and pan.win and api.nvim_win_is_valid(pan.win)) then
+        return
+    end
+    local total = api.nvim_buf_line_count(pan.buf)
+    local rows = api.nvim_win_get_height(pan.win)
+    local off = math.max(0, math.min(s.qv_off or 0, total - rows))
+    s.qv_off = off
+    pcall(api.nvim_win_call, pan.win, function()
+        vim.fn.winrestview({ topline = off + 1, lnum = off + 1, col = 0 })
+    end)
+    s.qv_scroll = total > rows and { off = off, total = total, rows = rows, top = 0, bottom = 0 } or nil
+end
+
 ---@param pan table
 local function sync_picture(pan)
     local s = S()
@@ -593,15 +651,63 @@ local function sync_picture(pan)
     local h = api.nvim_win_get_height(pan.win)
     local info = vim.fn.getwininfo(pan.win)[1] or {}
     local w = math.max(1, api.nvim_win_get_width(pan.win) - (info.textoff or 0))
-    -- as lvc: a wide, low area has the facts in a column at the left and the picture beside them; otherwise the facts are above the picture
-    local side = w >= 60 and w >= h * 3
+    -- as lvc: the facts in a column at the left (a long value, as a video's artist, wrapped there) and the picture beside them,
+    -- or the facts above the picture — whichever leaves the picture bigger
+    local media = require("lvim-picker.media")
+    local side, facts, desc, full_rows = false, want.facts or {}, want.desc, nil
+    do
+        local pw, ph = tonumber(want.picture.width) or 16, tonumber(want.picture.height) or 9
+        local okc, cell = pcall(function()
+            return require("lvim-image.terminal").cell_size()
+        end)
+        local cw, chh = 10, 20
+        if okc and type(cell) == "table" then
+            cw, chh = tonumber(cell.w) or 10, tonumber(cell.h) or 20
+        end
+        --- the cells a picture fills in an area of c × r cells, keeping its shape
+        local function fill(c, r)
+            if c < 1 or r < 1 then
+                return 0
+            end
+            local k = math.min(c * cw / pw, r * chh / ph)
+            return (pw * k / cw) * (ph * k / chh)
+        end
+        local function widest(ls)
+            local m = 0
+            for _, l in ipairs(ls) do
+                m = math.max(m, vim.fn.strdisplaywidth(l))
+            end
+            return m
+        end
+        -- the column: as narrow as the picture wants for its whole height, but no narrower than its facts fit in that height
+        local col_desc, col_facts = desc, facts
+        local fw = widest(facts)
+        if desc then
+            local need = math.ceil(h * chh * pw / (ph * cw))
+            for cwid = math.max(20, w - need - 2), fw do
+                local d = wrap_facts(desc, cwid)
+                local ls = media.lines(d)
+                if #ls <= h or cwid == fw then
+                    col_desc, col_facts = d, ls
+                    break
+                end
+            end
+        end
+        -- beside the facts when the picture is not squeezed there (a third of the width at least, and as big as it would be
+        -- seen under the facts); else under them on the whole width, as tall as that makes it, and the preview scrolls
+        local side_cols = w - widest(col_facts) - 2
+        if side_cols >= w / 3 and fill(side_cols, h) >= fill(w, h - #facts) then
+            side, facts, desc = true, col_facts, col_desc
+        else
+            full_rows = math.max(4, math.ceil(w * cw * ph / (pw * chh)))
+        end
+    end
     if old and old.pic == want.picture and old.win == pan.win and old.buf == pan.buf and old.h == h and old.w == w then
         if pcall(function()
             old.pl:render_placeholder()
         end) then
-            local media = require("lvim-picker.media")
-            pcall(media.paint, pan.buf, want.desc)
-            return
+            pcall(media.paint, pan.buf, old.desc or want.desc)
+            return scroll_picture(pan)
         end
     end
     drop()
@@ -615,16 +721,17 @@ local function sync_picture(pan)
         end)
     end
     local pl = li.attach(pan.buf, pan.win, want.picture.path or want.picture, {
-        header = (not side) and want.facts or nil,
-        gutter = side and want.facts or nil,
+        header = (not side) and facts or nil,
+        gutter = side and facts or nil,
         center = false,
         max_width = w,
-        max_height = side and h or math.max(4, h - #want.facts),
+        -- (the height of the whole: lvim-image takes the rows of the facts above off it itself)
+        max_height = side and h or (full_rows and full_rows + #facts) or math.max(4 + #facts, h),
     })
     if pl then
-        s.placement = { pl = pl, pic = want.picture, win = pan.win, buf = pan.buf, h = h, w = w }
-        local media = require("lvim-picker.media")
-        pcall(media.paint, pan.buf, want.desc)
+        s.placement = { pl = pl, pic = want.picture, win = pan.win, buf = pan.buf, h = h, w = w, desc = desc }
+        pcall(media.paint, pan.buf, desc)
+        scroll_picture(pan)
     end
 end
 
@@ -804,7 +911,7 @@ function M.save_tabs()
     if not (s and s.key) then
         return
     end
-    s.tabs[s.tab] = { panels = s.panels, active = s.active, name = s.tabs[s.tab] and s.tabs[s.tab].name, split = s.split }
+    s.tabs[s.tab] = { panels = s.panels, active = s.active, name = s.tabs[s.tab] and s.tabs[s.tab].name, quick = s.quick, split = s.split }
     local out = { tab = s.tab, tabs = {}, cols = core.config.cols, above = s.above or nil }
     for _, t in ipairs(s.tabs) do
         local l, r = t.panels[1], t.panels[2]
@@ -830,11 +937,19 @@ local function read_tabs(key)
 end
 
 ---@param i integer
+--- Is the preview shown above the panels: `<C-w>` put it there (`above`, remembered) and the quick view is on (`vv` hides it there too).
+---@return boolean
+function M.above_shown()
+    local s = S()
+    return (s and s.above and s.quick) and true or false
+end
+
 function M.switch_tab(i)
     local s = S()
     if not s or i < 1 or i > #s.tabs or i == s.tab then
         return
     end
+    local was = M.above_shown()
     s.tabs[s.tab] = { panels = s.panels, active = s.active, name = s.tabs[s.tab].name, quick = s.quick, split = s.split }
     s.tab = i
     s.panels, s.active, s.quick = s.tabs[i].panels, s.tabs[i].active or 1, s.tabs[i].quick == true
@@ -848,6 +963,10 @@ function M.switch_tab(i)
     end
     M.retitle()
     M.save_tabs()
+    -- a tab with the quick view off has no preview above: the layout changes with the tab
+    if was ~= M.above_shown() then
+        return M.rebuild()
+    end
     if s.st and s.st.focus_block then
         s.st.focus_block(s.active == 2 and "right" or "left")
     end
@@ -943,6 +1062,8 @@ local function above_provider()
             end
             local pan = { win = ctx.win, buf = ctx.buf }
             require("lvim-ui.surface").paint(pan, lines, hls)
+            -- the window of the quick view: the player (`vp`) plays over it
+            s.qv_win = ctx.win
             sync_picture(pan)
             set_winbar(s.active, pan, true)
             vim.wo[ctx.win].wrap = not s.qv_pseudo and not s.placement and core.config.preview_wrap ~= false
@@ -1026,6 +1147,7 @@ local function provider(idx)
                 pcall(api.nvim_win_set_cursor, pan.win, { math.max(1, math.min(api.nvim_buf_line_count(pan.buf), p.sel - (p.top or 1) + 2)), 0 })
                 local previewing = s.quick and idx ~= s.active and not s.zoom and not s.above
                 if previewing then
+                    s.qv_win = pan.win
                     sync_picture(pan)
                 elseif s.placement and s.placement.buf == pan.buf then
                     sync_picture(pan)
@@ -1112,10 +1234,11 @@ function M.build(layout)
     local blocks
     -- one panel: the zoom, and the preview above the active panel (`above == true`); `above == "both"` keeps the
     -- two panels under the preview
-    local single = s.zoom or s.above == true
+    local above = M.above_shown()
+    local single = s.zoom or (above and s.above == true)
     if single then
         blocks = { { id = s.active == 2 and "right" or "left", provider = provider(s.active), border = pbord } }
-        if s.above then
+        if above then
             blocks[2] = { id = "preview", provider = above_provider(), border = pbord }
         end
     else
@@ -1123,7 +1246,7 @@ function M.build(layout)
             { id = "left", provider = provider(1), border = pbord, size = { width = { fixed = math.min(0.85, math.max(0.15, s.split or 0.5)) } } },
             { id = "right", provider = provider(2), border = pbord },
         }
-        if s.above then
+        if above then
             blocks[3] = { id = "preview", provider = above_provider(), border = pbord }
         end
     end
@@ -1137,7 +1260,7 @@ function M.build(layout)
         border = surface.FRAME_BORDER,
         scrollbar = core.config.scrollbar,
         -- the line between the panels: dragged with the mouse, moved with <S-Left> / <S-Right> (as in lvc), kept per tab
-        preview_side = s.above and "dynamic" or nil,
+        preview_side = above and "dynamic" or nil,
         split_key = "lvim-commander",
         -- where the preview is belongs to the commander (`preview_pos`), not to the chassis' rotation / hiding
         keys = { preview_next = false, preview_prev = false, toggle_preview = false },
@@ -1260,7 +1383,7 @@ function M.open(opts)
             end
         end
         -- the preview above is not one of the docked panels
-        local pv = cur.above and cur.st.preview_panel
+        local pv = M.above_shown() and cur.st.preview_panel
         if pv and pv.refresh then
             pcall(pv.refresh)
         end
