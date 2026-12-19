@@ -125,6 +125,8 @@ Operations
   au u                   undo the last operation
   aU R                   redo what the last undo took back
   ae                     extract the archive into the other panel
+  aO                     open the file with a program of your choice (d: the default
+                         for its extension)
   az                     compress the marked
   am                     permissions
   ao                     owner and group

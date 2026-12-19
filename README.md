@@ -146,6 +146,7 @@ top bar are buttons. `?` lists everything, `oo` is a menu of every command.
 | `au` `u` | undo the last operation |
 | `aU` `R` | redo what the last undo took back |
 | `ae` | extract the archive into the other panel |
+| `aO` | open the file with a program of your choice (Enter opens it once, `d` makes it the default for the extension) |
 | `az` | compress the marked |
 | `am` | permissions |
 | `ao` | owner and group |

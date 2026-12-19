@@ -564,6 +564,22 @@ M.list = {
     { id = "redo", keys = { "aU", "R" }, title = "redo what the last undo took back", run = function() ops.redo() end },
     { id = "extract", keys = { "ae" }, title = "extract the archive into the other panel", run = ops.extract },
     { id = "compress", keys = { "az" }, title = "compress the marked", run = ops.compress },
+    { id = "open_with", keys = { "aO" }, title = "open the file with a program of your choice (d: the default for its extension)", run = function(i)
+        local p, e = P(i), core.current(i)
+        if not e or e.dir or e.up or p.trash then return core.toast("open with: choose a file") end
+        if p.remote then return core.toast("a file on another computer: open it with Enter (it is downloaded first)") end
+        local plugins = require("lvim-commander.plugins")
+        require("lvim-picker.openwith").open(core.path_of(p, e), {
+            host = { available = plugins.available, call = plugins.call },
+            tool = "lvim-fuzzy-commander",
+            editor = function(path) ui().open_file(path) end,
+            -- the plugin hosts read the new default when they start again (on the next call)
+            restart = function()
+                plugins.stop()
+                pcall(function() require("lvim-picker.media").host().stop() end)
+            end,
+        })
+    end },
     { id = "chmod", keys = { "am" }, title = "permissions", run = ops.chmod },
     { id = "chown", keys = { "ao" }, title = "owner and group", run = ops.chown },
     { id = "retarget", keys = { "al" }, title = "retarget a symbolic link", run = ops.retarget },
@@ -915,7 +931,7 @@ local SHORT = {
     tab_new = "new tab", tab_next = "next tab", tab_prev = "previous tab", tab_close = "close tab", tab_rename = "rename tab", tab_left = "tab left",
     tab_right = "tab right", tab_1 = "tab number", instances = "other lvc",
     mark_all = "mark all", mark_invert = "invert marks", mark_glob = "mark glob", unmark_glob = "unmark glob",
-    compress = "compress", extract = "extract", chmod = "mode", chown = "owner", symlink = "symlink", retarget = "retarget", command = "run command", shell = "shell",
+    open_with = "open with", compress = "compress", extract = "extract", chmod = "mode", chown = "owner", symlink = "symlink", retarget = "retarget", command = "run command", shell = "shell",
     undo = "undo", redo = "redo", restore = "restore", empty_trash = "empty trash", purge = "delete for good", quit = "quit",
     yank = "copy files", cut = "cut files", clip_path = "copy path", clip_name = "copy name", clip_dir = "copy dir",
     paste = "paste here", paste_other = "paste other", paste_link = "paste symlinks", paste_hard = "paste hardlinks", paste_renamed = "paste renamed",
@@ -939,7 +955,7 @@ local SHORT = {
 local ORDER = {
     t = { "tab_new", "tab_next", "tab_prev", "tab_close", "tab_rename", "tab_left", "tab_right", "tab_1", "instances" },
     m = { "mark_all", "mark_invert", "mark_glob", "unmark_glob" },
-    a = { "compress", "extract", "chmod", "chown", "symlink", "retarget", "command", "undo", "redo", "shell", "restore", "empty_trash", "quit" },
+    a = { "open_with", "compress", "extract", "chmod", "chown", "symlink", "retarget", "command", "undo", "redo", "shell", "restore", "empty_trash", "quit" },
     y = { "yank", "cut", "clip_path", "clip_name", "clip_dir" },
     p = { "paste", "paste_other", "paste_link", "paste_hard", "paste_renamed", "paste_copy", "paste_clipboard", "show_buffer", "clear_buffer" },
     f = { "find_files", "find_grep" },
