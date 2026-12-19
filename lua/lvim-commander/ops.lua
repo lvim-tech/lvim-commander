@@ -372,6 +372,12 @@ local function read_buffer()
     return okj and type(j) == "table" and type(j.paths) == "table" and #j.paths > 0 and j or nil
 end
 
+--- Does the buffer hold files (for the bar: the paste commands only then)?
+---@return boolean
+function M.buffer_full()
+    return read_buffer() ~= nil
+end
+
 ---@param idx integer
 ---@param cut boolean
 function M.yank(idx, cut)

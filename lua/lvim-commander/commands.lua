@@ -336,7 +336,28 @@ local function play(idx, paused)
     end
     local s = S()
     local win = s.quick and s.qv_win and vim.api.nvim_win_is_valid(s.qv_win) and s.qv_win or vim.api.nvim_get_current_win()
-    lp.open({ win = win, path = path, paused = paused })
+    -- the bar at the bottom says the player's keys while it is open (as lvc's), the commander's again after
+    local function bar(items)
+        local st = S().st
+        if st and st.set_footer then
+            pcall(st.set_footer, { bars = { { items = items } } })
+        end
+    end
+    lp.open({
+        win = win,
+        path = path,
+        paused = paused,
+        on_keys = function(hints)
+            bar(vim.tbl_map(function(h)
+                return { key = h[1], name = h[2] }
+            end, hints))
+        end,
+        on_close = function()
+            if S() then
+                bar(ui().footer_items())
+            end
+        end,
+    })
 end
 
 M.list = {
@@ -1041,7 +1062,45 @@ function M.read_chord(idx, letter)
         local in_trash, on_remote = pn.trash and true or false, pn.remote and true or false
         local gs = pn.git and pn.git.state
         local busy = gs ~= nil and gs ~= vim.NIL and gs ~= ""
+        -- what has something to act on now, as lvc's bar: a sound or a video to play, an archive to unpack, a link to retarget,
+        -- files in the buffer, another tab, a step to undo, a place to go back to …
         local only = { restore = in_trash, empty_trash = in_trash, remote_local = on_remote, git_progress = busy }
+        do
+            local e = core.current(idx)
+            local file = e and not e.up and not e.dir and e or nil
+            local here = not pn.remote and not pn.trash
+            local okp, lp = pcall(require, "lvim-player")
+            only.play = (here and file and okp and lp.kind(core.path_of(pn, file)) ~= nil) and true or false
+            local name = file and file.name:lower() or ""
+            only.extract = (file and (name:match("%.zip$") or name:match("%.tar$") or name:match("%.t[gbx]z$") or name:match("%.tar%.%w+$")
+                or name:match("%.gz$") or name:match("%.bz2$") or name:match("%.xz$") or name:match("%.zst$") or name:match("%.7z$")
+                or name:match("%.rar$") or name:match("%.jar$") or name:match("%.deb$") or name:match("%.rpm$"))) and true or false
+            only.retarget = (here and e and not e.up and (e.kind == "link" or (e.target and e.target ~= vim.NIL))) and true or false
+            only.viewer = file and true or false
+            only.info = (e and not e.up) and true or false
+            local any = #core.targets(idx) > 0
+            for _, id in ipairs({ "chmod", "chown", "symlink", "compress", "yank", "cut", "clip_path", "clip_name" }) do
+                only[id] = any
+            end
+            local full = ops.buffer_full()
+            for _, id in ipairs({ "paste", "paste_other", "paste_copy", "paste_link", "paste_hard", "paste_renamed", "show_buffer", "clear_buffer" }) do
+                only[id] = full
+            end
+            local marked = next(pn.marks or {}) ~= nil
+            only.unmark_glob = marked
+            local tabs = #S().tabs > 1
+            for _, id in ipairs({ "tab_next", "tab_prev", "tab_close", "tab_left", "tab_right", "tab_1" }) do
+                only[id] = tabs
+            end
+            only.back = (pn.hpos or 0) > 0
+            only.forward = pn.hist ~= nil and (pn.hpos or 0) + 2 <= #pn.hist
+            only.undo = #(S().undo or {}) > 0
+            only.redo = #(S().redo or {}) > 0
+            local kept = vim.tbl_filter(function(b)
+                return b.kept
+            end, bm_all())
+            only.bm_delete, only.bm_rename = #kept > 0, #kept > 0
+        end
         for _, ch in ipairs(order) do
             local g = nexts[ch]
             if #g == 1 and #seq == 1 and only[g[1].c.id] == false then
