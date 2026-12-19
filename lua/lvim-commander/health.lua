@@ -50,6 +50,11 @@ function M.check()
     else
         h.info("lvim-plugin is not on PATH — no git marks, remotes or devices (optional)")
     end
+    if which("lvim-player") then
+        h.ok("lvim-player found — sound and video in the preview")
+    else
+        h.info("lvim-player is not on PATH — no sound or video in the preview (optional; :LvimCommanderInstall builds it)")
+    end
     for _, prog in ipairs({ "tar", "unzip", "7z", "bsdtar" }) do
         if vim.fn.executable(prog) == 1 then
             h.ok(prog .. " found (archives)")

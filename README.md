@@ -32,7 +32,7 @@ Needs Neovim 0.13 and the Lua plugins `lvim-ui`, `lvim-utils` and `lvim-picker` 
 needs `lvim-tech/lvim-fuzzy-nvim`). lvim-pack installs them by itself (from `lua/lvim-commander/pack.lua`); with any other manager list them.
 No other program or checkout has to be installed first — **not the terminal programs (lvc, lfz),
 not the other lvim checkouts**: the helpers the commander runs through (`lvim-commander-host`, the plugin host `lvim-plugin` and its plugins git,
-remote, devices, preview, open) are fetched from GitHub and built by `scripts/install.sh` (git and cargo are needed: https://rustup.rs).
+remote, devices, preview, open, and `lvim-player` for sound and video in the preview) are fetched from GitHub and built by `scripts/install.sh` (git and cargo are needed: https://rustup.rs).
 
 - With lvim-pack: `build = "sh scripts/install.sh"` in the plugin's spec — it runs after the install and again whenever the plugin changes.
 - By hand: `:LvimCommanderInstall` (in the background), or `sh scripts/install.sh`.
